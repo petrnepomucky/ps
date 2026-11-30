@@ -112,6 +112,20 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .db{padding:16px 20px 20px;font-size:15px}.db h4{margin:16px 0 4px;color:var(--g)}.db p,.db li{margin:4px 0}.db ul{padding-left:20px;margin:4px 0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b1f1d;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
 .toast.on{opacity:1}
+.tip{position:absolute;background:#1b1f1d;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap;z-index:3}
+.pop{position:absolute;z-index:4;width:290px;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--line);border-top:4px solid var(--o);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:10px 12px 12px}
+.pop-h{display:flex;align-items:center;gap:8px}.pop-h i{width:12px;height:12px;border-radius:3px;flex:none}.pop-h b{flex:1;overflow-wrap:anywhere;font-size:15px}
+.pop-h .x{width:34px;min-height:34px}
+.pop-sub{font-size:12px;color:var(--mut);margin:2px 0 8px}
+.pop-alt{font-size:12px;background:var(--warn);border-radius:8px;padding:6px 8px;margin-bottom:8px}.pop-alt button{min-height:30px;padding:3px 8px;font-size:12px;margin-top:4px}
+.pop-roles{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.pop-roles button{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:400;font-size:13px;min-height:36px;padding:5px 7px;text-align:left;display:flex;gap:6px;align-items:center;line-height:1.15}
+.pop-roles button i{width:10px;height:10px;border-radius:2px;flex:none}
+.pop-roles button:hover{background:var(--soft)}.pop-roles button.on{border-color:var(--g);background:var(--soft);font-weight:700;box-shadow:inset 0 0 0 1px var(--g)}
+.pop-x{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:8px}.pop-x input{min-height:36px;font-size:15px}
+.lays{position:relative}
+.lr.flash{animation:fl 1.6s ease-out}@keyframes fl{0%,30%{background:color-mix(in srgb,var(--o) 28%,transparent)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.lr.flash{animation:none;background:color-mix(in srgb,var(--o) 18%,transparent)}}
 @media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}.mainc{order:-1}}
 @media(max-width:600px){.hd{padding:12px 14px 14px}.logo{width:44px;height:44px;font-size:18px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{border-bottom:1px solid var(--line)}.exp,.g3{grid-template-columns:1fr 1fr}.lr{grid-template-columns:12px minmax(0,1fr)}.lr select{grid-column:2}.legend{display:none}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -162,7 +176,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="fig" id="fig">
         <canvas id="cv2"></canvas><canvas id="cv3" hidden></canvas>
         <div class="legend" id="legend"></div>
-        <div class="hint" id="hint">Tažením posunete, kolečkem přiblížíte</div>
+        <div class="hint" id="hint">Klikněte na čáru a přiřaďte její vrstvu · tažením posunete, kolečkem přiblížíte</div>
+        <div class="tip" id="tip" hidden></div>
+        <div class="pop" id="pop" hidden role="dialog" aria-label="Přiřazení vrstvy"></div>
         <div class="drop">Pusťte DXF sem</div>
       </div>
       <div class="stats" id="stats"></div>
@@ -1076,7 +1092,7 @@ $('#addSt').onclick = () => {
   state.storeys.push(newStorey()); state.cur = state.storeys.length - 1; renderStoreys(); renderLayers(); rebuild(true);
 };
 $('#sampleBtn').onclick = loadSample;
-$('#stSel').onchange = e => { state.cur = +e.target.value; renderStoreys(); fit2d(); draw2d(); };
+$('#stSel').onchange = e => { closePop(); state.cur = +e.target.value; renderStoreys(); fit2d(); draw2d(); };
 
 /* ---------- vrstvy ---------- */
 let layList = [];
@@ -1115,12 +1131,7 @@ function saveLayers() { for (const [k, v] of Object.entries(state.layers)) saved
 $('#layers').addEventListener('change', e => {
   const row = e.target.closest('.lr'); if (!row) return;
   const l = layList[+row.dataset.i], c = state.layers[l];
-  if (e.target.classList.contains('l_role')) {
-    c.role = e.target.value;
-    if (c.role === 'slab' && c.t === 0.3) c.t = 0.25;
-    if (c.role === 'slab' && c.mat === 'Zdivo') c.mat = 'Železobeton';
-    saveLayers(); renderLayers(); rebuild();
-  }
+  if (e.target.classList.contains('l_role')) setRole(l, e.target.value);
 });
 $('#layers').addEventListener('input', e => {
   const row = e.target.closest('.lr'); if (!row) return;
@@ -1129,6 +1140,23 @@ $('#layers').addEventListener('input', e => {
   if (e.target.classList.contains('l_m')) c.mat = e.target.value || 'Zdivo';
   saveLayers(); schedule();
 });
+function setRole(l, role) {
+  const c = state.layers[l]; if (!c) return;
+  c.role = role;
+  if (role === 'slab' && c.t === 0.3) c.t = 0.25;
+  if (role === 'slab' && c.mat === 'Zdivo') c.mat = 'Železobeton';
+  if (role !== 'slab' && c.mat === 'Železobeton') c.mat = 'Zdivo';
+  saveLayers(); renderLayers(); rebuild(); flashRow(l);
+}
+function flashRow(l) {
+  const i = layList.indexOf(l), box = $('#layers'); if (i < 0) return;
+  const row = box.querySelector(`.lr[data-i="${i}"]`); if (!row) return;
+  box.scrollTop = row.offsetTop - 40;
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+}
+// najetí na vrstvu v seznamu zvýrazní vrstvu v půdorysu
+$('#layers').addEventListener('pointerover', e => { const row = e.target.closest('.lr'); const l = row ? layList[+row.dataset.i] : null; if (l !== state.hl) { state.hl = l; draw2d(); } });
+$('#layers').addEventListener('pointerleave', () => { if (state.hl) { state.hl = null; draw2d(); } });
 $('#laySearch').oninput = renderLayers; $('#layUsed').onchange = renderLayers;
 
 /* ---------- nastavení a metadata ---------- */
@@ -1285,8 +1313,11 @@ function draw2d() {
   for (const sl of ms.slabs) { path(sl.ring, true); ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.strokeStyle = ROLES.slab.color; ctx.lineWidth = 1.5 * dpr; ctx.stroke(); ctx.setLineDash([]); }
   // výkres
   ctx.lineWidth = Math.max(1, dpr * 0.9); ctx.lineJoin = 'round';
+  const hl = popLayer || state.hl;
+  const hlPrims = [];
   for (const p of ms.prims) {
     const r = ms.roleOf(p.layer);
+    if (hl && p.layer === hl) { hlPrims.push(p); continue; }
     if (p.text !== undefined) {
       if (r === 'label' && ms.spaces.length) continue;
       if (r === 'ignore' && v2.s * (p.th || 0.2) < 6 * dpr) continue;
@@ -1296,6 +1327,20 @@ function draw2d() {
     }
     ctx.strokeStyle = r === 'ignore' ? (dark ? '#3a433f' : '#cfd6d2') : ROLES[r].color;
     path(p.pts, p.closed); ctx.stroke();
+  }
+  // zvýrazněná vrstva
+  if (hlPrims.length) {
+    ctx.lineCap = 'round';
+    for (const p of hlPrims) {
+      if (p.text !== undefined) {
+        ctx.fillStyle = '#F27D00'; ctx.font = `700 ${Math.max(10 * dpr, Math.min(16 * dpr, (p.th || 0.2) * v2.s))}px Arial`; ctx.textAlign = 'left';
+        ctx.fillText(p.text, X(p.pts[0][0]), Y(p.pts[0][1])); continue;
+      }
+      path(p.pts, p.closed);
+      ctx.strokeStyle = 'rgba(242,125,0,.28)'; ctx.lineWidth = 7 * dpr; ctx.stroke();
+      ctx.strokeStyle = '#F27D00'; ctx.lineWidth = 2 * dpr; ctx.stroke();
+    }
+    ctx.lineCap = 'butt'; ctx.lineWidth = Math.max(1, dpr * 0.9);
   }
   // otvory
   for (const o of ms.openings) {
@@ -1320,7 +1365,7 @@ function legend() {
     ? [['rgba(0,150,69,.45)', 'stěna v modelu'], ['#1f8fd6', 'okno'], ['#F27D00', 'dveře'], ['rgba(176,79,196,.4)', 'místnost'], ['#cfd6d2', 'nepoužitá vrstva']]
     : [['#e9e7e2', 'stěna'], ['#7cc4f0', 'okno'], ['#F27D00', 'dveře'], ['#b59a74', 'deska']];
   $('#legend').innerHTML = it.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
-  $('#hint').textContent = state.view === '2d' ? 'Tažením posunete, kolečkem přiblížíte' : 'Tažením otočíte, Shift + tažení posune, kolečkem přiblížíte';
+  $('#hint').textContent = state.view === '2d' ? 'Klikněte na čáru a přiřaďte její vrstvu · tažením posunete, kolečkem přiblížíte' : 'Tažením otočíte, Shift + tažení posune, kolečkem přiblížíte';
 }
 
 /* ----- 3D ----- */
@@ -1453,9 +1498,104 @@ function render3d() {
 
 /* ----- ovládání plátna ----- */
 let drag = null;
-function onDown(e) { drag = { x: e.clientX, y: e.clientY, shift: e.shiftKey || e.button === 2 }; e.target.setPointerCapture(e.pointerId); }
+/* ----- výběr vrstvy kliknutím v půdorysu ----- */
+let popLayer = null;
+function textBox(p, X, Y) { const h = Math.max(9 * dpr, Math.min(16 * dpr, (p.th || 0.2) * v2.s)); const x0 = X(p.pts[0][0]), y0 = Y(p.pts[0][1]); return [x0, y0 - h, x0 + p.text.length * h * 0.56, y0 + 2 * dpr]; }
+function hitPrim(cx, cy) {
+  const ms = curModelStorey(); if (!ms) return null;
+  const W = cv2.width, H = cv2.height, X = x => W / 2 + (x - v2.x) * v2.s, Y = y => H / 2 - (y - v2.y) * v2.s;
+  const tol = 8 * dpr, wx = v2.x + (cx - W / 2) / v2.s, wy = v2.y - (cy - H / 2) / v2.s, wt = tol / v2.s;
+  let best = null, bd = tol;
+  for (const p of ms.prims) {
+    const r = ms.roleOf(p.layer);
+    if (p.text !== undefined) {
+      if (r === 'label' && ms.spaces.length) continue;
+      if (r === 'ignore' && v2.s * (p.th || 0.2) < 6 * dpr) continue;
+      const b = textBox(p, X, Y);
+      if (cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3] && (!best || bd > 2 * dpr)) { best = p; bd = 2 * dpr; }
+      continue;
+    }
+    const bb = p._bb || (p._bb = C.bboxOf(p.pts));
+    if (wx < bb[0] - wt || wx > bb[2] + wt || wy < bb[1] - wt || wy > bb[3] + wt) continue;
+    const n = p.pts.length, segN = p.closed ? n : n - 1;
+    for (let k = 0; k < segN; k++) {
+      const a = p.pts[k], b = p.pts[(k + 1) % n];
+      const ax = X(a[0]), ay = Y(a[1]), bx = X(b[0]), by = Y(b[1]);
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / l2)) : 0;
+      const d = Math.hypot(cx - ax - t * dx, cy - ay - t * dy);
+      if (d < bd) { bd = d; best = p; }
+    }
+  }
+  if (!best) return null;
+  // primitivum uvnitř bloku: nabídnout i vrstvu bloku
+  let blockLayer = null, blockName = null;
+  const st = state.storeys[state.cur];
+  if (best.anc && best.anc.length && st && st.flat) { const ins = st.flat.inserts[best.anc[0]]; if (ins && ins.layer !== best.layer) { blockLayer = ins.layer; blockName = ins.name; } else if (ins) blockName = ins.name; }
+  return { layer: best.layer, blockLayer, blockName };
+}
+const tip = $('#tip'), pop = $('#pop');
+function showTip(hit, e) {
+  if (!hit || popLayer) { tip.hidden = true; return; }
+  const r = fig.getBoundingClientRect();
+  tip.textContent = hit.layer + ' · ' + ROLES[(state.layers[hit.layer] || {}).role || 'ignore'].label;
+  tip.hidden = false;
+  tip.style.left = Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 6) + 'px';
+  tip.style.top = Math.max(6, e.clientY - r.top - 34) + 'px';
+}
+let hovRaf = 0, hovEv = null;
+function hover(e) {
+  hovEv = e; if (hovRaf) return;
+  hovRaf = requestAnimationFrame(() => {
+    hovRaf = 0; const ev = hovEv; if (drag || state.view !== '2d') return;
+    const r = cv2.getBoundingClientRect(), hit = hitPrim((ev.clientX - r.left) * dpr, (ev.clientY - r.top) * dpr);
+    const l = hit ? hit.layer : null;
+    cv2.style.cursor = l ? 'pointer' : '';
+    showTip(hit, ev);
+    if (l !== state.hl) { state.hl = l; draw2d(); }
+  });
+}
+function openPop(hit, e) {
+  popLayer = hit.layer; tip.hidden = true;
+  renderPop(hit);
+  const r = fig.getBoundingClientRect();
+  pop.hidden = false;
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
+  if (x + pw > r.width - 8) x = Math.max(8, e.clientX - r.left - pw - 14);
+  if (y + ph > r.height - 8) y = Math.max(8, r.height - ph - 8);
+  pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  flashRow(hit.layer); draw2d();
+}
+let popHit = null;
+function renderPop(hit) {
+  popHit = hit;
+  const l = popLayer, c = state.layers[l] || { role: 'ignore', t: 0.3, mat: 'Zdivo' };
+  const cnt = layerCounts()[l] || 0;
+  const needT = c.role === 'wallAxis' || c.role === 'slab', needM = ['wall2', 'wallAxis', 'wallOutline', 'slab'].includes(c.role);
+  pop.innerHTML = `<div class="pop-h"><i style="background:${ROLES[c.role].color}"></i><b>${esc(l)}</b><button class="x" id="popX" aria-label="Zavřít">✕</button></div>
+    <div class="pop-sub">${cnt.toLocaleString('cs-CZ')} objektů${hit.blockName ? ' · v bloku ' + esc(hit.blockName) : ''}</div>
+    ${hit.blockLayer ? `<div class="pop-alt">Blok leží ve vrstvě <b>${esc(hit.blockLayer)}</b>. <button class="ghost" id="popBlk">Přiřadit raději ji</button></div>` : ''}
+    <div class="pop-roles">${Object.entries(ROLES).map(([k, r]) => `<button data-r="${k}" class="${k === c.role ? 'on' : ''}"><i style="background:${r.color}"></i>${r.label}</button>`).join('')}</div>
+    ${needT || needM ? `<div class="pop-x">${needT ? `<label>Tloušťka [m]<input type="number" step="0.01" min="0.01" id="popT" value="${esc(c.t)}"></label>` : ''}${needM ? `<label>Materiál<input type="text" id="popM" value="${esc(c.mat)}"></label>` : ''}</div>` : ''}`;
+}
+function closePop() { if (!popLayer) return; popLayer = null; pop.hidden = true; draw2d(); }
+pop.addEventListener('click', e => {
+  if (e.target.closest('#popX')) { closePop(); return; }
+  if (e.target.closest('#popBlk')) { popLayer = popHit.blockLayer; renderPop({ layer: popLayer, blockLayer: null, blockName: popHit.blockName }); flashRow(popLayer); draw2d(); return; }
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  setRole(popLayer, b.dataset.r); renderPop(popHit && popHit.layer === popLayer ? popHit : { layer: popLayer });
+});
+pop.addEventListener('input', e => {
+  const c = state.layers[popLayer]; if (!c) return;
+  if (e.target.id === 'popT') c.t = parseFloat(e.target.value) || c.t;
+  if (e.target.id === 'popM') c.mat = e.target.value || 'Zdivo';
+  saveLayers(); renderLayers(); schedule();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+function onDown(e) { drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, shift: e.shiftKey || e.button === 2 }; tip.hidden = true; e.target.setPointerCapture(e.pointerId); }
 function onMove(e) {
-  if (!drag) return;
+  if (!drag) { if (e.pointerType !== 'touch') hover(e); return; }
   const dx = (e.clientX - drag.x) * dpr, dy = (e.clientY - drag.y) * dpr; drag.x = e.clientX; drag.y = e.clientY;
   if (state.view === '2d') { v2.x -= dx / v2.s; v2.y += dy / v2.s; draw2d(); }
   else if (drag.shift) {
@@ -1466,7 +1606,13 @@ function onMove(e) {
     draw3d();
   } else { cam.yaw += dx / (200 * dpr); cam.pitch = Math.max(0.02, Math.min(1.55, cam.pitch + dy / (200 * dpr))); draw3d(); }
 }
-function onUp() { drag = null; }
+function onUp(e) {
+  const d = drag; drag = null;
+  if (!d || !e || state.view !== '2d' || e.type !== 'pointerup') return;
+  if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 5) return;
+  const r = cv2.getBoundingClientRect(), hit = hitPrim((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr);
+  if (hit) openPop(hit, e); else closePop();
+}
 function zoom(f, cx, cy) {
   if (state.view === '2d') {
     const W = cv2.width, H = cv2.height; cx = cx ?? W / 2; cy = cy ?? H / 2;
@@ -1477,12 +1623,14 @@ function zoom(f, cx, cy) {
 for (const c of [cv2, cv3]) {
   c.addEventListener('pointerdown', onDown); c.addEventListener('pointermove', onMove); c.addEventListener('pointerup', onUp); c.addEventListener('pointercancel', onUp);
   c.addEventListener('contextmenu', e => e.preventDefault());
+  c.addEventListener('pointerleave', () => { tip.hidden = true; if (state.hl && !drag) { state.hl = null; draw2d(); } });
   c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, (e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr); }, { passive: false });
   c.addEventListener('dblclick', () => { state.view === '2d' ? (fit2d(), draw2d()) : (fit3d(), draw3d()); });
 }
 $('#zIn').onclick = () => zoom(1.3); $('#zOut').onclick = () => zoom(1 / 1.3);
 $('#zFit').onclick = () => { if (state.view === '2d') { fit2d(); draw2d(); } else { cam.yaw = -0.65; cam.pitch = 0.62; fit3d(); draw3d(); } };
 function setView(v) {
+  closePop(); tip.hidden = true;
   state.view = v; $('#v2').classList.toggle('on', v === '2d'); $('#v3').classList.toggle('on', v === '3d');
   cv2.hidden = v !== '2d'; cv3.hidden = v !== '3d'; $('#stSel').style.visibility = v === '2d' ? '' : 'hidden';
   if (v === '3d') { if (!cam.s || cam.s === 30) fit3d(); draw3d(); } else draw2d();
