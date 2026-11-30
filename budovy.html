@@ -1213,7 +1213,7 @@ function filesHtml(b) {
     '<select id="upS" aria-label="Oblast">' + up.map(s => '<option value="' + s + '">' + (s === 'energetika' ? 'Energetika' : 'Obecné') + '</option>').join('') + '</select>' +
     '<input type="search" id="upP" placeholder="Popis (nepovinné)" aria-label="Popis"><button class="btn green" id="upB">Nahrát</button><span class="ferr" id="upE" role="alert"></span></form>';
   h += b.soubory.length ? '<div class="tbw"><table class="tb"><tr><th>Soubor</th><th>Oblast</th><th>Popis</th><th>Velikost</th><th>Nahráno</th><th></th></tr>' + b.soubory.map(r =>
-    '<tr><td><b>' + esc(r.Nazev) + '</b></td><td>' + (r.Oblast === 'energetika' ? 'Energetika' : 'Obecné') + '</td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap">' + (isCadName(r.Nazev) ? '<button class="btn green" data-cad="' + esc(r.Soubor_ID) + '" data-cadname="' + esc(r.Nazev) + '">Otevřít</button> ' : '') + '<button class="btn" data-dl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (canEd(r.Oblast) ? '<button class="btn" data-rm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
+    '<tr><td><b>' + esc(r.Nazev) + '</b></td><td>' + (r.Oblast === 'energetika' ? 'Energetika' : 'Obecné') + '</td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap">' + (isCadName(r.Nazev) ? '<button class="btn green" data-cad="' + esc(r.Soubor_ID) + '" data-cadname="' + esc(r.Nazev) + '">Otevřít</button> ' : '') + viewBtn(r.Soubor_ID, r.Nazev, 'vw') + '<button class="btn" data-dl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (canEd(r.Oblast) ? '<button class="btn" data-rm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
     : '<div class="empty">' + 'Žádné soubory.' + '</div>';
   return h;
 }
@@ -1227,6 +1227,25 @@ async function dlFile(btn, id) {
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([u], { type: 'application/octet-stream' }));
     a.href = url; a.download = d.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 20000);
   } catch (e) { alert(e.message); }
+  btn.disabled = false;
+}
+/* Zobrazení v prohlížeči bez stahování (PDF, obrázky, text); ostatní typy prohlížeč neumí, ty se stáhnou */
+const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp', txt: 'text/plain;charset=utf-8', csv: 'text/plain;charset=utf-8', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg' };
+const mimeOf = n => MIME[(String(n).match(/\.(\w+)$/) || [])[1]?.toLowerCase()] || '';
+const canView = n => !!mimeOf(n);
+const viewBtn = (id, n, cls) => canView(n) ? '<button type="button" class="btn green" data-' + cls + '="' + esc(id) + '" data-vn="' + esc(n) + '">Zobrazit</button> ' : '';
+async function viewFile(btn, id, name) {
+  const w = window.open('', '_blank');   // otevřít hned, jinak to prohlížeč zablokuje jako vyskakovací okno
+  if (w) w.document.write('<title>' + esc(name) + '</title><p style="font:16px sans-serif;padding:20px">Načítám ' + esc(name) + '…</p>');
+  btn.disabled = true;
+  try {
+    const d = await apiPost({ action: 'download', id });
+    const bin = atob(d.data), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u], { type: mimeOf(name) }));
+    if (w) w.location.href = url; else location.assign(url);
+    setTimeout(() => URL.revokeObjectURL(url), 600000);
+  } catch (e) { if (w) w.close(); alert(e.message); }
   btn.disabled = false;
 }
 function filesBind(b) {
@@ -1253,6 +1272,7 @@ function filesBind(b) {
     }
   };
   document.querySelectorAll('[data-dl]').forEach(x => x.onclick = () => dlFile(x, x.dataset.dl));
+  document.querySelectorAll('[data-vw]').forEach(x => x.onclick = () => viewFile(x, x.dataset.vw, x.dataset.vn));
   document.querySelectorAll('[data-rm]').forEach(x => x.onclick = async () => {
     const r = b.soubory.find(q => q.Soubor_ID === x.dataset.rm);
     if (!confirm('Smazat soubor „' + r.Nazev + '“? V koši na Disku zůstane 30 dní.')) return;
@@ -1274,8 +1294,9 @@ function edFiles() {
   box.innerHTML = '<h4>Dokumenty a soubory <span class="n">' + L.length + '</span></h4>' +
     (ed ? '<div class="evbar"><input type="file" id="efIn" multiple aria-label="Soubory"><input type="search" id="efP" placeholder="Popis (nepovinné)" aria-label="Popis"><button type="button" class="btn green" id="efB">Nahrát</button><span class="ferr" id="efE" role="alert"></span></div>' : '') +
     (L.length ? '<div class="tbw"><table class="tb"><tr><th>Soubor</th><th>Popis</th><th>Velikost</th><th>Nahráno</th><th></th></tr>' + L.map(r =>
-      '<tr><td><b>' + esc(r.Nazev) + '</b></td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap"><button type="button" class="btn" data-efdl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (ed ? '<button type="button" class="btn" data-efrm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
+      '<tr><td><b>' + esc(r.Nazev) + '</b></td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap">' + viewBtn(r.Soubor_ID, r.Nazev, 'efvw') + '<button type="button" class="btn" data-efdl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (ed ? '<button type="button" class="btn" data-efrm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
       : '<div class="empty">Zatím žádné soubory.</div>');
+  box.querySelectorAll('[data-efvw]').forEach(x => x.onclick = () => viewFile(x, x.dataset.efvw, x.dataset.vn));
   box.querySelectorAll('[data-efdl]').forEach(x => x.onclick = () => dlFile(x, x.dataset.efdl));
   box.querySelectorAll('[data-efrm]').forEach(x => x.onclick = async () => {
     const r = L.find(q => q.Soubor_ID === x.dataset.efrm);
