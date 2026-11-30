@@ -31,7 +31,7 @@
     '#ps-nav a.on{color:#fff;border-bottom-color:#F27D00}' +
     '#ps-nav a.home{color:#fff}' +
     '#ps-zpet{display:none!important}' +
-    '@media print{#ps-nav{display:none!important}}';
+    '@media print{#ps-nav,#ps-back{display:none!important}}';
   document.head.appendChild(css);
   var nav = document.createElement('nav');
   nav.id = 'ps-nav';
@@ -41,6 +41,17 @@
     return '<a href="/' + t[0] + '"' + (on ? ' class="on" aria-current="page"' : '') + (t[0] === 'index.html' ? ' class="home"' : '') + '>' + t[1] + '</a>';
   }).join('') + '</div>';
   document.body.insertBefore(nav, document.body.firstChild);
+  // Tlačítko Zpět – vždy viditelné (vrátí na předchozí stránku, jinak na rozcestník)
+  if (here !== 'index.html') {
+    var zp = document.createElement('a');
+    zp.id = 'ps-back'; zp.href = '/index.html'; zp.textContent = '← Zpět'; zp.title = 'Zpět na předchozí stránku';
+    zp.style.cssText = 'position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99999;background:#009645;color:#fff;font:600 13px Arial,sans-serif;padding:9px 14px;border-radius:20px;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)';
+    zp.addEventListener('click', function (e) {
+      var same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (x) {}
+      if (same && history.length > 1) { e.preventDefault(); history.back(); }
+    });
+    document.body.appendChild(zp);
+  }
   var on = nav.querySelector('a.on');
   if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 })();
