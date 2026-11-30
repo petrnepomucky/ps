@@ -597,7 +597,7 @@ function viewB(b) {
   let h = '<h2>' + esc(b.name) + '</h2><p class="sub">' + esc(b.p.name) + '</p>';
   h += '<div class="hero">' + (fig ? '<div class="imgs one">' + fig + '</div>' : '<div class="empty">K budově není nahraná fotka.</div>') +
     '<div class="info">' + dlHtml(r) + '<div class="links">' + mapBtns(r.GPS_Lat) + linkBtn(r.File, '📐 Výkres (DWG)') +
-    (models3d(b).length ? models3d(b).map(m => '<button class="btn green" data-m3d="' + esc(m.Soubor_ID) + '">🧊 3D model' + (models3d(b).length > 1 ? ': ' + esc(m.Nazev) : '') + '</button>').join('') : '') + (r.Dokumentace_URL ? linkBtn(r.Dokumentace_URL, '📄 Dokumentace') : '') + (r.Slozka_s_Dokumenty_URL ? linkBtn(r.Slozka_s_Dokumenty_URL, '📁 Složka s dokumenty') : '') + '</div></div></div>';
+    (models3d(b).length ? models3d(b).map(m => '<button class="btn green" data-m3d="' + esc(m.Soubor_ID) + '">🧊 3D model' + (models3d(b).length > 1 ? ': ' + esc(m.Nazev) : '') + '</button>').join('') : '') + (r.Dokumentace_URL ? linkBtn(r.Dokumentace_URL, '📄 Dokumentace') : '') + '</div></div></div>';
   h += phBtn('budovy', r.Fotografie_Budovy);
   h += '<h3>Podlaží a plány <span class="n">' + b.patra.length + '</span></h3>';
   h += b.patra.length ? '<div class="grid">' + b.patra.map(cardF).join('') + '</div>' : '<div class="empty">K budově nejsou zadaná podlaží.</div>';
