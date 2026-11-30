@@ -176,6 +176,10 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .menu a.on{background:var(--gl);color:var(--gd)}
 .menu a .n{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400}
 .evbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.dropz{border:2px dashed var(--line);border-radius:12px;padding:14px;margin:0 0 12px;text-align:center;color:#667;font-size:13px}
+.dropz.hot,body.dragf .dropz{border-color:#009645;background:#e8f6ee;color:#00532a}
+#dropOv{position:fixed;inset:0;z-index:960;background:rgba(0,83,42,.82);color:#fff;display:none;place-items:center;text-align:center;font:600 22px/1.3 Segoe UI,Arial,sans-serif;padding:24px;pointer-events:none}
+body.dragf #dropOv{display:grid}
 .evbar input[type=search],.evbar select,.fm input,.fm select,.fm textarea{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;max-width:100%}
 .evbar input[type=search]{flex:1 1 180px}
 .tb tr[data-e]{cursor:pointer}
@@ -537,6 +541,7 @@ const href = (k, id) => '#' + k + '/' + encodeURIComponent(id);
 window.addEventListener('hashchange', route);
 function route() {
   if (!DB) return;
+  UPCTX = null;
   const q = $('#q').value.trim();
   const h = decodeURIComponent(location.hash.slice(1));
   const k = h.slice(0, 1), id = h.slice(2);
@@ -643,7 +648,9 @@ function viewF(f) {
     (f.zar.length ? f.zar.map(z => '<li data-z="' + z.i + '" data-kind="' + z.kind + '"><i class="' + (z.pos ? (z.kind === 'h' ? 'h' : '') : 'no') + '"></i><div>' + esc(z.name) + '<small>' + esc([z.r.Kategorie || z.r.Druh, z.r.Umisteni].filter(Boolean).join(' · ')) + (z.pos ? '' : ' · bez pozice') + '</small></div></li>').join('') : '<li style="cursor:default;color:var(--muted)">Žádné zařízení</li>') +
     '</ul><div class="links">' + Object.keys(EV).filter(k => k !== 'e' && canEd(SECOF[EV[k].tab])).map(k => '<button class="btn" data-add="' + k + '">+ ' + { z: 'Zařízení', v: 'Vybavení', h: 'Hasičák' }[k] + '</button>').join('') + '</div></div></div>';
   if (plan) h += '<div class="links" style="border:0;padding:10px 0"><a class="btn" target="_blank" rel="noopener" href="' + openUrl(plan) + '">Otevřít plán na Disku</a></div>';
+  if (b) h += filesHtml(b, f);
   $('#view').innerHTML = h;
+  if (b) filesBind(b, f); else UPCTX = null;
 
   document.querySelectorAll('[data-add]').forEach(x => x.onclick = () => edOpen(x.dataset.add, null, f));
   const pv = $('#planPv');
@@ -1200,17 +1207,35 @@ addEventListener('message', async e => {
 });
 
 /* --- soubory --- */
+document.body.insertAdjacentHTML('beforeend', '<div id="dropOv"><div id="dropOvT"></div></div>');
+let dragN = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+addEventListener('dragenter', e => { if (!hasFiles(e) || !UPCTX || !document.contains($('#upF'))) return; e.preventDefault(); dragN++;
+  $('#dropOvT').textContent = 'Pusťte soubory – nahrají se k ' + (UPCTX.fl ? 'patru ' + (UPCTX.fl.r.Cislo_Patra || UPCTX.fl.name) + ' (' + UPCTX.b.name + ')' : 'budově ' + UPCTX.b.name);
+  document.body.classList.add('dragf'); });
+addEventListener('dragover', e => { if (hasFiles(e) && UPCTX && document.contains($('#upF'))) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+addEventListener('dragleave', e => { if (hasFiles(e) && --dragN <= 0) { dragN = 0; document.body.classList.remove('dragf'); } });
+addEventListener('drop', e => {
+  dragN = 0; document.body.classList.remove('dragf');
+  if (!hasFiles(e) || !UPCTX || !document.contains($('#upF'))) return;
+  e.preventDefault();
+  const L = [...e.dataTransfer.files].filter(f => f.size || f.type); /* složky se přeskočí */
+  if (L.length) UPCTX.up(L); else $('#upE').textContent = 'Složky nelze nahrát – přetáhněte soubory.';
+});
 const fmtB = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' kB';
-function filesHtml(b) {
+function filesHtml(b, fl) {
   const secs = ['soubory', 'energetika'];
   if (!secs.some(canRd)) return '';
   const up = secs.filter(canEd);
-  let h = '<h3>Soubory <span class="n">' + b.soubory.length + '</span></h3>';
+  const L = fl ? b.soubory.filter(r => norm(r.Patro_ID) === norm(fl.id)) : b.soubory;
+  const pName = id => { const x = id && DB.fMap[norm(id)]; return x ? (x.r.Cislo_Patra || x.name) : ''; };
+  let h = '<h3>Soubory' + (fl ? ' patra' : '') + ' <span class="n">' + L.length + '</span></h3>';
   if (up.length) h += '<form class="evbar" id="upF"><input type="file" id="upIn" multiple aria-label="Soubory">' +
     '<select id="upS" aria-label="Oblast">' + up.map(s => '<option value="' + s + '">' + (s === 'energetika' ? 'Energetika' : 'Obecné') + '</option>').join('') + '</select>' +
-    '<input type="search" id="upP" placeholder="Popis (nepovinné)" aria-label="Popis"><button class="btn green" id="upB">Nahrát</button><span class="ferr" id="upE" role="alert"></span></form>';
-  h += b.soubory.length ? '<div class="tbw"><table class="tb"><tr><th>Soubor</th><th>Oblast</th><th>Popis</th><th>Velikost</th><th>Nahráno</th><th></th></tr>' + b.soubory.map(r =>
-    '<tr><td><b>' + esc(r.Nazev) + '</b></td><td>' + (r.Oblast === 'energetika' ? 'Energetika' : 'Obecné') + '</td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap">' + (isCadName(r.Nazev) ? '<button class="btn green" data-cad="' + esc(r.Soubor_ID) + '" data-cadname="' + esc(r.Nazev) + '">Otevřít</button> ' : '') + '<button class="btn" data-dl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (canEd(r.Oblast) ? '<button class="btn" data-rm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
+    '<input type="search" id="upP" placeholder="Popis (nepovinné)" aria-label="Popis"><button class="btn green" id="upB">Nahrát</button><span class="ferr" id="upE" role="alert"></span></form>' +
+    '<div class="dropz" id="upDz">Sem přetáhněte soubory z počítače – nahrají se k ' + (fl ? 'patru ' + esc(fl.r.Cislo_Patra || fl.name) : 'budově') + '</div>';
+  h += L.length ? '<div class="tbw"><table class="tb"><tr><th>Soubor</th>' + (fl ? '' : '<th>Patro</th>') + '<th>Oblast</th><th>Popis</th><th>Velikost</th><th>Nahráno</th><th></th></tr>' + L.map(r =>
+    '<tr><td><b>' + esc(r.Nazev) + '</b></td>' + (fl ? '' : '<td>' + (pName(r.Patro_ID) ? '<a href="' + href('f', r.Patro_ID) + '">' + esc(pName(r.Patro_ID)) + '</a>' : '') + '</td>') + '<td>' + (r.Oblast === 'energetika' ? 'Energetika' : 'Obecné') + '</td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap">' + (isCadName(r.Nazev) ? '<button class="btn green" data-cad="' + esc(r.Soubor_ID) + '" data-cadname="' + esc(r.Nazev) + '">Otevřít</button> ' : '') + '<button class="btn" data-dl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (canEd(r.Oblast) ? '<button class="btn" data-rm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
     : '<div class="empty">' + 'Žádné soubory.' + '</div>';
   return h;
 }
@@ -1226,11 +1251,18 @@ async function dlFile(btn, id) {
   } catch (e) { alert(e.message); }
   btn.disabled = false;
 }
-function filesBind(b) {
+let UPCTX = null; /* kam se nahrají soubory přetažené na stránku (budova / patro) */
+function filesBind(b, fl) {
   const uf = $('#upF');
-  if (uf) uf.onsubmit = async e => {
-    e.preventDefault();
-    const L = [...$('#upIn').files], E = $('#upE'), B = $('#upB'), s = $('#upS').value, p = $('#upP').value;
+  UPCTX = uf ? { b, fl, up: L => upFiles(b, fl, L) } : null;
+  const dz = $('#upDz');
+  if (dz) dz.onclick = () => $('#upIn').click();
+  if (uf) uf.onsubmit = async e => { e.preventDefault(); upFiles(b, fl, [...$('#upIn').files]); };
+  filesActs(b);
+}
+async function upFiles(b, fl, L) {
+  {
+    const E = $('#upE'), B = $('#upB'), s = $('#upS').value, p = $('#upP').value;
     if (!L.length) { E.textContent = 'Vyber soubor.'; return; }
     const big = L.find(x => x.size > 15 * 1048576 || !x.size);
     if (big) { E.textContent = big.name + ': soubor je prázdný nebo větší než 15 MB.'; return; }
@@ -1240,7 +1272,8 @@ function filesBind(b) {
         B.textContent = 'Nahrávám ' + (i + 1) + '/' + L.length + '…';
         const data = await readB64(L[i]);
         L[i].upId = L[i].upId || newId();
-        const d = await apiPost({ action: 'upload', budova: b.id, oblast: s, name: L[i].name, popis: p, newId: L[i].upId, data });
+        const d = await apiPost(Object.assign({ action: 'upload', budova: b.id, oblast: s, name: L[i].name, popis: p, newId: L[i].upId, data }, fl ? { patro: fl.id } : {}));
+        if (fl && !d.row.Patro_ID) d.row.Patro_ID = fl.id;
         if (!RAW.tables.soubory.some(x => x.Soubor_ID === d.row.Soubor_ID)) RAW.tables.soubory.push(d.row);
       }
       setStatus('Nahráno ✓');
@@ -1248,7 +1281,9 @@ function filesBind(b) {
     } catch (x) {
       E.textContent = x.message; B.disabled = false; B.textContent = 'Nahrát';
     }
-  };
+  }
+}
+function filesActs(b) {
   document.querySelectorAll('[data-dl]').forEach(x => x.onclick = () => dlFile(x, x.dataset.dl));
   document.querySelectorAll('[data-rm]').forEach(x => x.onclick = async () => {
     const r = b.soubory.find(q => q.Soubor_ID === x.dataset.rm);
