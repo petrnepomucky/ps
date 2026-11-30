@@ -133,6 +133,14 @@
   window.addEventListener('drop',function(e){var f=e.dataTransfer&&e.dataTransfer.files;if(is3d(f)){e.preventDefault();e.stopImmediatePropagation();var d=document.getElementById('drop');d&&d.classList.remove('hot');openIfc(f);}},true);
 })();
 </script>
+<script>
+/* Výkres poslaný z jiné stránky ps.yey.cz (např. Budovy) – otevře se, jako by ho uživatel vybral */
+window.addEventListener('message',function(e){
+  if(e.origin!==location.origin||!e.data||e.data.type!=='ps-dwg-file'||!e.data.files||!e.data.files.length)return;
+  var inp=document.getElementById('file'),dt=new DataTransfer();
+  dt.items.add(e.data.files[0]);inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));
+});
+</script>
 <script src="./vykresy-kresleni.js" defer></script>
 <script src="/nav.js" defer></script>
 </body>
