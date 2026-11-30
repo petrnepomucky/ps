@@ -524,7 +524,12 @@ function dlHtml(r, skip) {
   }
   return h ? '<dl>' + h + '</dl>' : '<dl><dt>Údaje</dt><dd style="color:var(--muted);font-weight:400">nevyplněno</dd></dl>';
 }
-function linkBtn(path, label) { const f = fileOf(path); return f ? '<a class="btn" target="_blank" rel="noopener" href="' + openUrl(f) + '">' + label + '</a>' : ''; }
+function linkBtn(path, label) {
+  const f = fileOf(path); if (!f) return '';
+  /* výkresy DWG/DXF se otevírají v našem prohlížeči výkresů (vykresy.html), ne na Google Disku */
+  if (!f.folder && (isCadName(path) || /\bDWG\b/.test(label))) return '<a class="btn" data-cad="' + esc(f.id) + '" data-cadname="' + esc(String(path).split('/').pop()) + '" href="' + openUrl(f) + '">' + label + '</a>';
+  return '<a class="btn" target="_blank" rel="noopener" href="' + openUrl(f) + '">' + label + '</a>';
+}
 function mapBtns(v) { const g = gps(v); return g ? '<a class="btn" target="_blank" rel="noopener" href="https://mapy.cz/zakladni?q=' + g.lat + ',' + g.lon + '&source=coor&id=' + g.lon + ',' + g.lat + '">🗺 Mapy.cz</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + g.lat + ',' + g.lon + '">Google Maps</a>' : ''; }
 
 /* ====== Routování ====== */
@@ -1101,6 +1106,39 @@ function guard(s) {
 }
 
 
+/* --- Výkres DWG/DXF v prohlížeči výkresů ps.yey.cz --- */
+const isCadName = n => /\.(dwg|dxf)$/i.test(String(n || '').trim());
+async function openCad(id, name) {
+  let box = $('#cadBox');
+  if (!box) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="cadBox" style="position:fixed;inset:0;z-index:950;background:#fff;display:flex;flex-direction:column">' +
+      '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:#00532a;color:#fff;font:600 13px Segoe UI,Arial,sans-serif">' +
+      '<button id="cadBack" style="background:#f27d00;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer">← Zpět</button><span id="cadName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>' +
+      '<span id="cadSt" style="margin-left:auto;opacity:.85"></span></div><iframe id="cadF" title="Prohlížeč výkresů" style="flex:1;border:0;width:100%"></iframe></div>');
+    box = $('#cadBox');
+    $('#cadBack').onclick = () => { box.style.display = 'none'; $('#cadF').src = 'about:blank'; };
+  }
+  box.style.display = 'flex';
+  $('#cadName').textContent = name || 'Výkres'; $('#cadSt').textContent = 'Stahuji výkres z Disku…';
+  const fr = $('#cadF'); fr.onload = null; fr.src = 'about:blank';
+  try {
+    const f = await dlBytes(id);
+    let fname = f.name || name || 'vykres.dwg';
+    if (!isCadName(fname)) fname += '.dwg';
+    $('#cadName').textContent = fname; $('#cadSt').textContent = '';
+    const files = [new File([f.bytes], fname)];
+    fr.onload = () => { if (fr.src.indexOf('vykresy.html') >= 0) fr.contentWindow.postMessage({ type: 'ps-dwg-file', files }, location.origin); };
+    fr.src = '/vykresy.html?embed=1';
+  } catch (e) {
+    $('#cadSt').innerHTML = 'Výkres se nepodařilo stáhnout (' + esc(e.message) + '). <a style="color:#fff" target="_blank" rel="noopener" href="' + openUrl({ id }) + '">Otevřít na Disku</a>';
+  }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-cad]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return; /* s Ctrl/Shift zůstane původní odkaz na Disk */
+  e.preventDefault(); openCad(a.dataset.cad, a.dataset.cadname);
+});
+
 /* --- 3D model budovy (IFC / OBJ) se zakresleným vybavením --- */
 const is3dName = n => /\.(ifc|obj)$/i.test(n || '');
 const models3d = b => b.soubory.filter(r => is3dName(r.Nazev));
@@ -1172,7 +1210,7 @@ function filesHtml(b) {
     '<select id="upS" aria-label="Oblast">' + up.map(s => '<option value="' + s + '">' + (s === 'energetika' ? 'Energetika' : 'Obecné') + '</option>').join('') + '</select>' +
     '<input type="search" id="upP" placeholder="Popis (nepovinné)" aria-label="Popis"><button class="btn green" id="upB">Nahrát</button><span class="ferr" id="upE" role="alert"></span></form>';
   h += b.soubory.length ? '<div class="tbw"><table class="tb"><tr><th>Soubor</th><th>Oblast</th><th>Popis</th><th>Velikost</th><th>Nahráno</th><th></th></tr>' + b.soubory.map(r =>
-    '<tr><td><b>' + esc(r.Nazev) + '</b></td><td>' + (r.Oblast === 'energetika' ? 'Energetika' : 'Obecné') + '</td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap"><button class="btn" data-dl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (canEd(r.Oblast) ? '<button class="btn" data-rm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
+    '<tr><td><b>' + esc(r.Nazev) + '</b></td><td>' + (r.Oblast === 'energetika' ? 'Energetika' : 'Obecné') + '</td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap">' + (isCadName(r.Nazev) ? '<button class="btn green" data-cad="' + esc(r.Soubor_ID) + '" data-cadname="' + esc(r.Nazev) + '">Otevřít</button> ' : '') + '<button class="btn" data-dl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (canEd(r.Oblast) ? '<button class="btn" data-rm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
     : '<div class="empty">' + 'Žádné soubory.' + '</div>';
   return h;
 }
