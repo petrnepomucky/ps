@@ -224,6 +224,34 @@ body.anon .toolbar,body.anon .menu,body.anon .crumbs{display:none}
 .menu .who{font-size:12px;color:var(--muted);padding:10px;word-break:break-all}
 @media (max-width:600px){.adm .two{grid-template-columns:1fr}}
 @media print{.menu{display:none}}
+/* ====== Mobil ====== */
+@media (max-width:900px){.menu{align-items:center;padding:6px 8px;gap:2px}.menu a{flex:none;padding:7px 10px}.menu .who{white-space:nowrap;word-break:normal;padding:0 8px}}
+@media (max-width:600px){
+  header .bar{padding:8px 12px}header .accent{height:3px}
+  .toolbar{padding:8px 12px;gap:6px}.search{flex-basis:100%;max-width:none}.search input{font-size:16px}
+  .toolbar .btn{flex:1 1 auto;justify-content:center}
+  .btn{min-height:38px}.tb button.btn,.tb .btn{min-height:34px;padding:5px 10px}
+  .evbar input,.evbar select,.fm input,.fm select,.fm textarea,.md input{font-size:16px}
+  .evbar input[type=search],.evbar select{flex:1 1 100%}
+  /* tabulky jako karty */
+  .tbw{overflow:visible}
+  .tb,.tb tbody,.tb tr,.tb td{display:block;width:100%}
+  .tb tr:has(>th){display:none}
+  .tb tr{border:1px solid var(--line);border-radius:10px;background:#fff;margin:0 0 8px;padding:6px 0;overflow:hidden}
+  .tb tr:nth-child(even) td{background:transparent}
+  .tb td{border:0;padding:3px 12px;display:flex;gap:10px;align-items:baseline}
+  .tb td[data-l]::before{content:attr(data-l);flex:0 0 38%;color:var(--muted);font-size:12px}
+  .tb td:first-child{font-size:15px}.tb td:first-child::before{display:none}
+  .tb td:empty{display:none}
+  .tb td:last-child{flex-wrap:wrap;white-space:normal!important;padding-top:6px}.tb td:last-child::before{display:none}
+  /* okna přes celou obrazovku */
+  .mo{padding:0;align-items:stretch}
+  .md,.md.wide,.md.mid{max-width:none!important;max-height:none;height:100%;border-radius:0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+  .md h3{padding-right:40px}
+  .md .acts{position:sticky;bottom:-16px;background:#fff;margin:12px -14px -16px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:5}
+  .fm{gap:12px}.fm .pv{height:42vh}
+}
+@media (max-width:420px){.fm .fl{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1669,6 +1697,16 @@ function phOpen(table, r) {
   };
 }
 const phBtn = (table, has) => canEd('budovy') ? '<div class="links" style="border:0;padding:0 0 10px"><button class="btn" data-pho="' + table + '">📷 ' + (has ? 'Změnit fotku' : 'Přidat fotku') + '</button></div>' : '';
+
+/* Na mobilu se tabulky skládají do karet: buňky dostanou popisek ze záhlaví */
+function tbLabels() {
+  document.querySelectorAll('table.tb').forEach(t => {
+    const h = t.querySelector('tr'); if (!h || !h.querySelector('th')) return;
+    const L = [...h.children].map(x => x.textContent.trim());
+    t.querySelectorAll('tr').forEach(tr => { if (tr === h) return; [...tr.children].forEach((td, i) => { if (L[i] && !td.dataset.l) td.dataset.l = L[i]; }); });
+  });
+}
+let tbT; new MutationObserver(() => { clearTimeout(tbT); tbT = setTimeout(tbLabels, 30); }).observe(document.body, { childList: true, subtree: true });
 
 /* ====== Start ====== */
 let qT;
