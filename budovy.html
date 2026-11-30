@@ -216,6 +216,7 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .phv img,.phv canvas{max-width:100%;max-height:170px;object-fit:contain;display:block}
 .phb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .phb .btn,.fm .phb label.btn{display:inline-flex;flex-direction:row;font-size:12px;padding:6px 9px;color:var(--ink)}
+.edf{margin-top:14px}.edf h4{margin:0 0 8px;font-size:14px}.edf .evbar{flex-wrap:wrap}
 .phh,.phg .ferr{grid-column:1/-1;margin:0;font-size:12px}
 .phh{color:var(--muted)}
 body.anon .toolbar,body.anon .menu,body.anon .crumbs{display:none}
@@ -284,6 +285,7 @@ body.anon .toolbar,body.anon .menu,body.anon .crumbs{display:none}
     <form id="edF" autocomplete="off"><div class="fm"><div class="fl" id="edFl"></div>
       <div><div class="ph1"><span id="edPos"></span><button type="button" class="btn" id="edClr">Zrušit místo</button></div><div id="edPl"></div></div></div>
       <div class="phg" id="edPh"></div>
+      <div id="edFiles" class="edf"></div>
       <div class="acts"><span class="ferr" id="edErr" role="alert"></span><button type="button" class="btn" onclick="edClose()">Zrušit</button><button class="btn green" id="edSave">Uložit</button></div>
     </form>
   </div>
@@ -877,19 +879,20 @@ function edOpen(t, z, f) {
   };
   fillL(ED.loc0);
   const locChanged = () => { if (fve) { if (!ED.gps) edPlan(); return; } ED.pos = $('#edL').value === ED.loc0 ? ED.pos0 : null; edPlan(); };
-  $('#edP').onchange = () => { fillL(ED.loc0); locChanged(); };
-  $('#edL').onchange = locChanged;
+  $('#edP').onchange = () => { fillL(ED.loc0); locChanged(); edFiles(); };
+  $('#edL').onchange = () => { locChanged(); edFiles(); };
   $('#edClr').onclick = () => { if (ED.mode === 'map') { ED.gps = null; if (ED.mapPut) ED.mapPut(); } else ED.pos = null; edPin(); };
   $('#edErr').textContent = '';
   $('#edSave').disabled = false;
   PH = null; $('#edPh').innerHTML = '';
   if (PHOTO[E.tab]) phInit($('#edPh'), E.tab, r);
+  edFiles();
   $('#edMo').hidden = false;
   edPlan();
 }
 function edClose() {
   if (ED && ED.busy) return;
-  $('#edMo').hidden = true; $('#edPl').innerHTML = ''; $('#edPh').innerHTML = ''; ED = null; PH = null;
+  $('#edMo').hidden = true; $('#edPl').innerHTML = ''; $('#edPh').innerHTML = ''; $('#edFiles').innerHTML = ''; ED = null; PH = null;
 }
 function edFloor() { const v = $('#edL').value; return v.startsWith('f:') ? DB.fMap[norm(v.slice(2))] : null; }
 function edPlan() {
@@ -1261,6 +1264,46 @@ function filesBind(b) {
     } catch (e) { alert(e.message); x.disabled = false; }
   });
 }
+/* Soubory k fotovoltaice v okně úprav: soubory budovy v oblasti Energetika, nahrávají se hned */
+function edFiles() {
+  const box = $('#edFiles'); if (!box) return;
+  if (!ED || ED.tab !== 'fve' || !canRd('energetika')) { box.innerHTML = ''; return; }
+  const lv = $('#edL').value, b = lv.startsWith('b:') ? DB.bMap[norm(lv.slice(2))] : null;
+  if (!b) { box.innerHTML = '<h4>Dokumenty a soubory</h4><div class="empty">Vyber budovu, pak sem půjde nahrát soubory.</div>'; return; }
+  const L = b.soubory.filter(r => r.Oblast === 'energetika'), ed = canEd('energetika');
+  box.innerHTML = '<h4>Dokumenty a soubory <span class="n">' + L.length + '</span></h4>' +
+    (ed ? '<div class="evbar"><input type="file" id="efIn" multiple aria-label="Soubory"><input type="search" id="efP" placeholder="Popis (nepovinné)" aria-label="Popis"><button type="button" class="btn green" id="efB">Nahrát</button><span class="ferr" id="efE" role="alert"></span></div>' : '') +
+    (L.length ? '<div class="tbw"><table class="tb"><tr><th>Soubor</th><th>Popis</th><th>Velikost</th><th>Nahráno</th><th></th></tr>' + L.map(r =>
+      '<tr><td><b>' + esc(r.Nazev) + '</b></td><td>' + esc(r.Popis || '') + '</td><td>' + fmtB(+r.Velikost || 0) + '</td><td>' + esc([r.Nahrano, r.Nahral].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap"><button type="button" class="btn" data-efdl="' + esc(r.Soubor_ID) + '">Stáhnout</button> ' + (ed ? '<button type="button" class="btn" data-efrm="' + esc(r.Soubor_ID) + '">Smazat</button>' : '') + '</td></tr>').join('') + '</table></div>'
+      : '<div class="empty">Zatím žádné soubory.</div>');
+  box.querySelectorAll('[data-efdl]').forEach(x => x.onclick = () => dlFile(x, x.dataset.efdl));
+  box.querySelectorAll('[data-efrm]').forEach(x => x.onclick = async () => {
+    const r = L.find(q => q.Soubor_ID === x.dataset.efrm);
+    if (!confirm('Smazat soubor „' + r.Nazev + '“? V koši na Disku zůstane 30 dní.')) return;
+    x.disabled = true;
+    try { await apiPost({ action: 'remove', id: r.Soubor_ID }); RAW.tables.soubory = RAW.tables.soubory.filter(q => q.Soubor_ID !== r.Soubor_ID); edFilesSync(); }
+    catch (e) { alert(e.message); x.disabled = false; }
+  });
+  const B = $('#efB'); if (!B) return;
+  B.onclick = async () => {
+    const F = [...$('#efIn').files], E = $('#efE'), p = $('#efP').value;
+    if (!F.length) { E.textContent = 'Vyber soubor.'; return; }
+    const big = F.find(x => x.size > 15 * 1048576 || !x.size);
+    if (big) { E.textContent = big.name + ': soubor je prázdný nebo větší než 15 MB.'; return; }
+    B.disabled = true; E.textContent = '';
+    try {
+      for (let i = 0; i < F.length; i++) {
+        B.textContent = 'Nahrávám ' + (i + 1) + '/' + F.length + '…';
+        F[i].upId = F[i].upId || newId();
+        const d = await apiPost({ action: 'upload', budova: b.id, oblast: 'energetika', name: F[i].name, popis: p, newId: F[i].upId, data: await readB64(F[i]) });
+        if (!RAW.tables.soubory.some(x => x.Soubor_ID === d.row.Soubor_ID)) RAW.tables.soubory.push(d.row);
+      }
+      setStatus('Nahráno ✓'); edFilesSync();
+    } catch (x) { E.textContent = x.message; B.disabled = false; B.textContent = 'Nahrát'; }
+  };
+}
+/* Po změně souborů přepočítá data, ale okno úprav nechá otevřené (rozepsaný formulář zůstane). */
+function edFilesSync() { DB = build(RAW); lsSet(LS_DATA, JSON.stringify(RAW)); edFiles(); }
 function refreshLocal() {
   DB = build(RAW); lsSet(LS_DATA, JSON.stringify(RAW));
   const top = $('#main').scrollTop; route(); $('#main').scrollTop = top;
