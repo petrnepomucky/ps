@@ -160,6 +160,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <label>Výška oken [m]<input type="number" step="0.05" min="0.1" id="o_winH"></label>
         <label>Výška dveří [m]<input type="number" step="0.05" min="0.5" id="o_doorH"></label>
         <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="o_toOrigin">posunout model k&nbsp;počátku</label>
+        <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="o_joinWalls">napojit stěny v&nbsp;rozích</label>
+        <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="o_autoFloor">automatická podlaha</label>
+        <label>Tloušťka podlahy [m]<input type="number" step="0.01" min="0.02" id="o_floorT"></label>
       </div>
       <p class="note">U dvojčáry se za stěnu považují dvě rovnoběžné čáry, jejichž vzdálenost leží mezi nejtenčí a nejtlustší stěnou.</p>
     </section>
@@ -639,6 +642,12 @@ function buildModel(storeys, layerCfg, opt) {
       spaces.push({ id: ++uid, ring: r.ring, name, longName, h: H, layer: r.layer, area: Math.abs(polyArea(r.ring)) });
     }
 
+    if (opt.joinWalls !== false) joinWalls(walls);
+    if (opt.autoFloor !== false && !slabs.length) {
+      const ring = footprint(walls);
+      if (ring) slabs.push({ id: ++uid, ring, t: +opt.floorT || 0.2, layer: '(automatická podlaha)', mat: 'Železobeton', area: Math.abs(polyArea(ring)), name: 'Podlaha' });
+    }
+
     /* okna a dveře */
     const objs = new Map(); // klíč → {role, pts, layer, name}
     const free = [];
@@ -719,6 +728,119 @@ function buildModel(storeys, layerCfg, opt) {
     return { name: st.name, elev: +st.elev || 0, height: H, walls, openings, slabs, spaces, prims, roleOf };
   });
   return { storeys: out, warn, offset: [ox, oy] };
+}
+
+
+/* ---------- napojení stěn: konce stěn se protáhnou k sousední stěně ---------- */
+function joinWalls(walls) {
+  const W = walls.filter(w => w.kind === 'axis');
+  const cr = (a, b) => a[0] * b[1] - a[1] * b[0];
+  const ext = new Map(); // wall → [e0, e1]
+  for (const w of W) {
+    const e = [0, 0];
+    for (const end of [0, 1]) {
+      const P = end ? [w.x0 + w.u[0] * w.L, w.y0 + w.u[1] * w.L] : [w.x0, w.y0];
+      const out = end ? w.u : [-w.u[0], -w.u[1]];
+      let best = null;
+      for (const o of W) {
+        if (o === w) continue;
+        const c = cr(out, o.u);
+        if (Math.abs(c) < 0.26) { // rovnoběžné: dotáhnout malou mezeru ve stejné ose
+          if (Math.abs(c) > 0.02 || Math.abs(o.t - w.t) > 0.02) continue;
+          const off = cr(w.u, [o.x0 - w.x0, o.y0 - w.y0]); if (Math.abs(off) > 0.02) continue;
+          const a = (o.x0 - P[0]) * out[0] + (o.y0 - P[1]) * out[1];
+          const b = (o.x0 + o.u[0] * o.L - P[0]) * out[0] + (o.y0 + o.u[1] * o.L - P[1]) * out[1];
+          const g = Math.min(a, b);
+          if (g > 0.001 && g <= 0.35 && (!best || g < best)) best = g;
+          continue;
+        }
+        // průsečík osy stěny w (od konce ven) s osou stěny o
+        const s = cr([o.x0 - P[0], o.y0 - P[1]], o.u) / c;
+        const sin = Math.abs(c), reach = o.t / 2 / sin;
+        if (s < -reach - 0.02 || s > reach + w.t / 2 + 0.35) continue;
+        const X = [P[0] + out[0] * s, P[1] + out[1] * s];
+        const tO = (X[0] - o.x0) * o.u[0] + (X[1] - o.y0) * o.u[1];
+        if (tO < -w.t / 2 - 0.05 || tO > o.L + w.t / 2 + 0.05) continue;
+        const need = s + reach; // dotáhnout k vnější líci stěny o
+        if (need > 0.001 && (best === null || need < best)) best = need;
+      }
+      if (best) e[end] = best;
+    }
+    ext.set(w, e);
+  }
+  for (const [w, e] of ext) {
+    if (e[0]) { w.x0 -= w.u[0] * e[0]; w.y0 -= w.u[1] * e[0]; w.L += e[0]; }
+    if (e[1]) w.L += e[1];
+  }
+}
+
+/* ---------- obrys podlaží z půdorysu stěn (pro automatickou podlahu) ---------- */
+function footprint(walls) {
+  const rects = walls.map(w => { const n = [-w.u[1], w.u[0]], h = w.t / 2;
+    if (w.ring) return w.ring;
+    return [[w.x0 + n[0] * h, w.y0 + n[1] * h], [w.x0 + w.u[0] * w.L + n[0] * h, w.y0 + w.u[1] * w.L + n[1] * h], [w.x0 + w.u[0] * w.L - n[0] * h, w.y0 + w.u[1] * w.L - n[1] * h], [w.x0 - n[0] * h, w.y0 - n[1] * h]]; });
+  if (!rects.length) return null;
+  const bb = bboxOf(rects.flat()), close = 0.6;
+  let res = 0.05;
+  while (((bb[2] - bb[0]) / res + 40) * ((bb[3] - bb[1]) / res + 40) > 4e6) res *= 1.5;
+  const pad = Math.ceil(close / res) + 3, nx = Math.ceil((bb[2] - bb[0]) / res) + 2 * pad, ny = Math.ceil((bb[3] - bb[1]) / res) + 2 * pad;
+  const X0 = bb[0] - pad * res, Y0 = bb[1] - pad * res;
+  const g = new Uint8Array(nx * ny);
+  for (const r of rects) { // vyplnění polygonu po řádcích
+    const yb = bboxOf(r);
+    for (let j = Math.max(0, Math.floor((yb[1] - Y0) / res)); j <= Math.min(ny - 1, Math.ceil((yb[3] - Y0) / res)); j++) {
+      const y = Y0 + (j + 0.5) * res, xs = [];
+      for (let k = 0; k < r.length; k++) { const a = r[k], b = r[(k + 1) % r.length]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.max(0, Math.floor((xs[k] - X0) / res)); i <= Math.min(nx - 1, Math.floor((xs[k + 1] - X0) / res)); i++) g[j * nx + i] = 1;
+    }
+  }
+  // uzavření mezer (dveře, nespojené rohy): rozšířit, vyplnit vnitřek, zúžit zpět
+  const rad = Math.max(1, Math.round(close / res));
+  const dil = (src, val) => { // čtvercové okolí, oddělitelně
+    const t = new Uint8Array(nx * ny), o = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++) { let cnt = 0; const row = j * nx;
+      for (let i = -rad; i < nx; i++) { if (i + rad < nx && src[row + i + rad] === val) cnt++; if (i - rad - 1 >= 0 && src[row + i - rad - 1] === val) cnt--; if (i >= 0) t[row + i] = cnt > 0 ? val : 1 - val; } }
+    for (let i = 0; i < nx; i++) { let cnt = 0;
+      for (let j = -rad; j < ny; j++) { if (j + rad < ny && t[(j + rad) * nx + i] === val) cnt++; if (j - rad - 1 >= 0 && t[(j - rad - 1) * nx + i] === val) cnt--; if (j >= 0) o[j * nx + i] = cnt > 0 ? val : 1 - val; } }
+    return o;
+  };
+  const d = dil(g, 1);
+  // vnějšek = zaplavení od okraje
+  const outside = new Uint8Array(nx * ny), st = [0]; outside[0] = 1;
+  while (st.length) { const k = st.pop(), i = k % nx, j = (k - i) / nx;
+    for (const q of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, j > 0 ? k - nx : -1, j < ny - 1 ? k + nx : -1]) if (q >= 0 && !outside[q] && !d[q]) { outside[q] = 1; st.push(q); } }
+  const solid = new Uint8Array(nx * ny); for (let k = 0; k < solid.length; k++) solid[k] = outside[k] ? 0 : 1;
+  const fp = dil(solid, 0); // zúžení
+  // obrys největší oblasti – sledování hranice buněk
+  let start = -1, cnt = 0;
+  for (let k = 0; k < fp.length; k++) if (fp[k]) { cnt++; if (start < 0) start = k; }
+  if (start < 0 || cnt * res * res < 1) return null;
+  const at = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && fp[j * nx + i] === 1;
+  // hrany buněk (vrcholy mřížky), obíhání proti směru hodin
+  let i0 = start % nx, j0 = (start - i0) / nx;
+  let x = i0, y = j0, dir = 0; // směr: 0=+x,1=+y,2=-x,3=-y; začínáme na spodní hraně buňky
+  const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], pts = [];
+  const cellL = (x, y, d) => d === 0 ? at(x, y) : d === 1 ? at(x - 1, y) : d === 2 ? at(x - 1, y - 1) : at(x, y - 1); // buňka vlevo od hrany
+  const cellR = (x, y, d) => d === 0 ? at(x, y - 1) : d === 1 ? at(x, y) : d === 2 ? at(x - 1, y) : at(x - 1, y - 1);
+  let guard = 0;
+  do {
+    pts.push([x, y]);
+    x += DX[dir]; y += DY[dir];
+    // zvolit další směr: vlevo, rovně, vpravo (vnitřek vlevo)
+    for (const nd of [(dir + 1) % 4, dir, (dir + 3) % 4]) { if (cellL(x, y, nd) && !cellR(x, y, nd)) { dir = nd; break; } }
+  } while ((x !== i0 || y !== j0) && ++guard < 4e6);
+  // zjednodušení (Douglas–Peucker) a převod do metrů
+  const P = pts.map(p => [X0 + p[0] * res, Y0 + p[1] * res]);
+  const dp = (a, b, tol, out) => {
+    let mx = 0, mi = -1; const A = P[a], B = P[b], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1e-9;
+    for (let k = a + 1; k < b; k++) { const dd = Math.abs((B[0] - A[0]) * (A[1] - P[k][1]) - (A[0] - P[k][0]) * (B[1] - A[1])) / L; if (dd > mx) { mx = dd; mi = k; } }
+    if (mx > tol) { dp(a, mi, tol, out); dp(mi, b, tol, out); } else out.push(P[b]);
+  };
+  const half = Math.floor(P.length / 2), ring = [P[0]];
+  dp(0, half, res * 1.5, ring); dp(half, P.length - 1, res * 1.5, ring);
+  const r2 = cleanRing(ring);
+  return r2.length >= 3 ? r2 : null;
 }
 
 /* ---------- výkaz ---------- */
@@ -878,7 +1000,7 @@ function writeIfc(model, meta) {
     for (const sl of st.slabs) {
       const lp = add(`IFCLOCALPLACEMENT(${stLp},${AX3(O, Z, X)})`);
       const solid = ringSolid(sl.ring, -sl.t, sl.t);
-      const slab = add(`IFCSLAB('${guid()}',${oh},${S('Deska')},$,$,${lp},${pds([add(shape([solid], 'SweptSolid', body, 'Body'))])},$,.FLOOR.)`);
+      const slab = add(`IFCSLAB('${guid()}',${oh},${S(sl.name || 'Deska')},$,$,${lp},${pds([add(shape([solid], 'SweptSolid', body, 'Body'))])},$,.FLOOR.)`);
       contained.push(slab); tagLayer(slab, sl.layer); tagMat(slab, sl.mat);
       qto([slab], 'Qto_SlabBaseQuantities', [['L', 'Width', sl.t], ['A', 'GrossArea', sl.area], ['V', 'GrossVolume', sl.area * sl.t]]);
     }
@@ -995,7 +1117,7 @@ const UNITS = { mm: 0.001, cm: 0.01, m: 1 };
 
 const state = {
   storeys: [], layers: {}, cur: 0, view: '2d', model: null,
-  opt: Object.assign({ tmin: 0.05, tmax: 0.75, toOrigin: true, winSill: 0.9, winH: 1.5, doorH: 2.1 }, LS.get('cad2ifc.opt', {})),
+  opt: Object.assign({ tmin: 0.05, tmax: 0.75, toOrigin: true, joinWalls: true, autoFloor: true, floorT: 0.2, winSill: 0.9, winH: 1.5, doorH: 2.1 }, LS.get('cad2ifc.opt', {})),
   meta: Object.assign({ project: '', building: '', site: '', author: '' }, LS.get('cad2ifc.meta', {}))
 };
 const savedLayers = LS.get('cad2ifc.layers', {});
@@ -1160,11 +1282,12 @@ $('#layers').addEventListener('pointerleave', () => { if (state.hl) { state.hl =
 $('#laySearch').oninput = renderLayers; $('#layUsed').onchange = renderLayers;
 
 /* ---------- nastavení a metadata ---------- */
-for (const k of ['tmin', 'tmax', 'winSill', 'winH', 'doorH']) {
+for (const k of ['tmin', 'tmax', 'winSill', 'winH', 'doorH', 'floorT']) {
   const el = $('#o_' + k); el.value = state.opt[k];
   el.oninput = () => { const v = parseFloat(el.value); if (!isNaN(v)) { state.opt[k] = v; LS.set('cad2ifc.opt', state.opt); schedule(); } };
 }
 $('#o_toOrigin').checked = state.opt.toOrigin;
+for (const k of ['joinWalls', 'autoFloor']) { $('#o_' + k).checked = state.opt[k] !== false; $('#o_' + k).onchange = e => { state.opt[k] = e.target.checked; LS.set('cad2ifc.opt', state.opt); rebuild(false); }; }
 $('#o_toOrigin').onchange = e => { state.opt.toOrigin = e.target.checked; LS.set('cad2ifc.opt', state.opt); rebuild(true); };
 function renderMeta() { for (const k of ['project', 'building', 'site', 'author']) $('#m_' + k).value = state.meta[k] || ''; }
 for (const k of ['project', 'building', 'site', 'author']) $('#m_' + k).oninput = e => { state.meta[k] = e.target.value; LS.set('cad2ifc.meta', state.meta); };
