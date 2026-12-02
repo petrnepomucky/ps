@@ -7,7 +7,7 @@
     ['index.html', '⌂ Nástroje'],
     ['budovy.html', 'Správa budov'],
     ['cp.html', 'Podací arch'],
-    ['ocr.html', 'OCR a redigování'],
+    ['ocr.html', 'PDF - OCR'],
     ['text.html', 'Text z obrazovky'],
     ['redigovani.html', 'Ruční redigování'],
     ['sig.html', 'Podpis'],

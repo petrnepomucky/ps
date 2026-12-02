@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OCR a redigování</title>
+<title>PDF - OCR</title>
 <style>
   :root{
     --psas-green:#009645;
@@ -137,7 +137,7 @@
   <div class="bar">
     <div class="mark"><span>N</span></div>
     <div>
-      <h1>OCR a redigování</h1>
+      <h1>PDF - OCR</h1>
       <p>Rozpoznání dokumentu a uložení do PDF se správnou orientací</p>
     </div>
     <button class="info-btn" id="infoBtn" title="O nástroji" aria-label="O nástroji">
@@ -178,7 +178,18 @@
         <label>Rozpoznat text</label>
         <label class="check"><input type="checkbox" id="doOcr" checked> Vyhledatelné PDF (text lze označit/hledat)</label>
       </div>
+      <div class="field">
+        <label for="quality">Kvalita výstupu</label>
+        <select id="quality">
+          <option value="small">Úsporná – 150 dpi, malý soubor</option>
+          <option value="std">Standardní – 200 dpi</option>
+          <option value="high" selected>Vysoká – 300 dpi</option>
+          <option value="max">Výkresy / plány – 400 dpi</option>
+          <option value="orig">Originál PDF beze ztráty (jen slučování)</option>
+        </select>
+      </div>
     </div>
+    <p class="sub" id="qualityHint" style="margin-top:6px"></p>
     <div class="redact" id="redBox">
       <label class="check"><input type="checkbox" id="doRed"> Začernit osobní údaje (redigovat)</label>
       <div id="redOpts" hidden>
@@ -355,9 +366,12 @@
       toast("PDF knihovna se nenačetla (potřebuje internet).");
       return Promise.resolve();
     }
+    var srcBytes;
     return file.arrayBuffer().then(function(buf){
+      srcBytes = new Uint8Array(buf.slice(0)); // kopie pro bezeztrátové slučování (pdf.js buffer přebírá)
       return pdfjsLib.getDocument({ data: buf }).promise;
     }).then(function(pdf){
+      var src = { bytes: srcBytes, pdf: pdf, name: file.name };
       var total = pdf.numPages;
       var chain = Promise.resolve();
       var loadPage = function(pageNum){
@@ -365,7 +379,8 @@
           dropBusy(true, "Načítám PDF – strana " + pageNum + " / " + total + "…");
           return pdf.getPage(pageNum).then(function(page){
             var base = page.getViewport({ scale: 1 });
-            var scale = Math.max(1, Math.min(3, 2200 / Math.max(base.width, base.height)));
+            // jen náhled – pro výstup se strana vykreslí znovu v požadované kvalitě
+            var scale = Math.min(2, 1600 / Math.max(base.width, base.height));
             var vp = page.getViewport({ scale: scale });
             var canvas = document.createElement("canvas");
             canvas.width = Math.round(vp.width);
@@ -374,13 +389,71 @@
             return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function(){
               return createImageBitmap(canvas);
             }).then(function(bmp){
-              pages.push({ id: ++seq, bitmap: bmp, rotation: 0, name: file.name + " · str. " + pageNum });
+              canvas.width = canvas.height = 0;
+              pages.push({ id: ++seq, bitmap: bmp, rotation: 0, name: file.name + " · str. " + pageNum,
+                src: src, pageNum: pageNum, ptW: base.width, ptH: base.height });
             });
           });
         });
       };
       for (var i = 1; i <= total; i++) loadPage(i);
       return chain;
+    });
+  }
+
+  /* ---------- kvalita výstupu ---------- */
+  var QUALITY = {
+    small: { dpi: 150, jpg: 0.72, maxImg: 2000 },
+    std:   { dpi: 200, jpg: 0.85, maxImg: 3000 },
+    high:  { dpi: 300, jpg: 0.92, maxImg: 0 },
+    max:   { dpi: 400, jpg: 0.95, maxImg: 0 },
+    orig:  { dpi: 400, jpg: 0.95, maxImg: 0, vector: true }
+  };
+  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var MAX_AREA = IOS ? 16e6 : 60e6, MAX_SIDE = IOS ? 4096 * 2 : 16000;
+  function getQuality(){ return QUALITY[el("quality").value] || QUALITY.high; }
+  function updateQualityHint(){
+    var v = el("quality").value, h = el("qualityHint"), ocr = el("doOcr").checked, red = el("doRed").checked;
+    if (v === "orig") h.textContent = (ocr || red)
+      ? "Originál beze ztráty jde jen při slučování bez OCR a bez začernění – teď se použije 400 dpi. Pro bezeztrátové sloučení vypni „Vyhledatelné PDF“."
+      : "Strany z PDF se zkopírují tak, jak jsou (vektorově, text i čáry zůstanou ostré). Fotky se vloží v plném rozlišení.";
+    else if (v === "max") h.textContent = "Pro velké výkresy (A2–A0). Soubor bude větší a zpracování pomalejší" + (ocr ? ", OCR může u velkých formátů trvat dlouho." : ".");
+    else if (v === "small") h.textContent = "Malý soubor pro e-mail. Na drobný text a výkresy nestačí.";
+    else h.textContent = "";
+  }
+  // vykreslí stranu pro výstup (PDF strany znovu v požadovaném dpi, obrázky v plném / omezeném rozlišení)
+  function outputCanvas(p, q){
+    if (!p.src) return Promise.resolve(renderCanvas(p.bitmap, p.rotation, q.maxImg || 0));
+    return p.src.pdf.getPage(p.pageNum).then(function(page){
+      var scale = q.dpi / 72;
+      var w = p.ptW * scale, h = p.ptH * scale;
+      var lim = Math.min(1, Math.sqrt(MAX_AREA / (w * h)), MAX_SIDE / Math.max(w, h));
+      scale *= lim;
+      var vp = page.getViewport({ scale: scale });
+      var c = document.createElement("canvas");
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      var ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function(){
+        if (!p.rotation) return c;
+        var r = renderCanvas(c, p.rotation);
+        c.width = c.height = 0;
+        return r;
+      });
+    });
+  }
+  // fyzická velikost strany v bodech (PDF strany si ponechají původní formát)
+  function pageSizePt(p, canvas){
+    if (!p.src) return [canvas.width, canvas.height];
+    var swap = (p.rotation % 180) !== 0;
+    return swap ? [p.ptH, p.ptW] : [p.ptW, p.ptH];
+  }
+  function addJpgPage(doc, p, canvas, q){
+    var dataUrl = canvas.toDataURL("image/jpeg", q.jpg);
+    var sz = pageSizePt(p, canvas);
+    canvas.width = canvas.height = 0;
+    return doc.embedJpg(dataUrl).then(function(img){
+      doc.addPage(sz).drawImage(img, { x: 0, y: 0, width: sz[0], height: sz[1] });
     });
   }
 
@@ -497,6 +570,7 @@
   });
 
   function buildSearchable(lang){
+    var q = getQuality();
     setProgress(2, "Načítám OCR engine (" + lang + ")…");
     var worker;
     return Tesseract.createWorker(lang, 1, {
@@ -512,8 +586,9 @@
       pages.forEach(function(p, i){
         chain = chain.then(function(){
           setProgress(5 + (i / pages.length) * 85, "Rozpoznávám stranu " + (i + 1) + " / " + pages.length + "…");
-          var canvas = renderCanvas(p.bitmap, p.rotation);
-          return worker.recognize(canvas, {}, { pdf: true }).then(function(out){
+          return outputCanvas(p, q).then(function(canvas){
+            return worker.recognize(canvas, {}, { pdf: true }).then(function(out){ canvas.width = canvas.height = 0; return out; });
+          }).then(function(out){
             var pdf = out && out.data && out.data.pdf;
             if (!pdf) throw new Error("OCR nevrátilo PDF");
             pageBytes.push(new Uint8Array(pdf));
@@ -593,7 +668,7 @@
     });
   }
   function buildRedacted(lang, searchable){
-    var regs = redRegs();
+    var regs = redRegs(), q = getQuality();
     setProgress(2, "Načítám OCR engine (" + lang + ")…");
     var worker, total = 0, parts = [];
     return Tesseract.createWorker(lang, 1).then(function(w){
@@ -603,13 +678,16 @@
         chain = chain.then(function(){
           var base = 5 + (i / pages.length) * 85, step = 85 / pages.length;
           setProgress(base, "Hledám osobní údaje – strana " + (i + 1) + " / " + pages.length + "…");
-          var canvas = renderCanvas(p.bitmap, p.rotation);
-          return worker.recognize(canvas, {}, { blocks: true, pdf: searchable }).then(function(out){
+          var canvas;
+          return outputCanvas(p, q).then(function(c){
+            canvas = c;
+            return worker.recognize(canvas, {}, { blocks: true, pdf: searchable });
+          }).then(function(out){
             var f = findBoxes(out.data, regs);
             total += f.hits;
-            if (!f.boxes.length){ parts.push(searchable ? { pdf: new Uint8Array(out.data.pdf) } : { canvas: canvas }); return; }
+            if (!f.boxes.length){ parts.push(searchable ? { pdf: new Uint8Array(out.data.pdf) } : { canvas: canvas, p: p }); return; }
             paintBoxes(canvas, f.boxes);
-            if (!searchable){ parts.push({ canvas: canvas }); return; }
+            if (!searchable){ parts.push({ canvas: canvas, p: p }); return; }
             setProgress(base + step / 2, "Rozpoznávám začerněnou stranu " + (i + 1) + " / " + pages.length + "…");
             return worker.recognize(canvas, {}, { pdf: true }).then(function(o2){ parts.push({ pdf: new Uint8Array(o2.data.pdf) }); });
           });
@@ -626,9 +704,7 @@
             if (part.pdf) return PDFDocument.load(part.pdf).then(function(src){
               return doc.copyPages(src, src.getPageIndices()).then(function(cp){ cp.forEach(function(pg){ doc.addPage(pg); }); });
             });
-            return doc.embedJpg(part.canvas.toDataURL("image/jpeg", 0.9)).then(function(img){
-              doc.addPage([img.width, img.height]).drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
-            });
+            return addJpgPage(doc, part.p, part.canvas, q);
           });
         });
         return chain.then(function(){ return doc.save(); });
@@ -644,19 +720,27 @@
   });
 
   function buildImageOnly(){
-    setProgress(10, "Skládám PDF z obrázků…");
-    var PDFDocument = PDFLib.PDFDocument;
+    var q = getQuality();
+    setProgress(10, q.vector ? "Slučuji dokumenty…" : "Skládám PDF z obrázků…");
+    var PDFDocument = PDFLib.PDFDocument, srcCache = new Map();
     return PDFDocument.create().then(function(doc){
       var chain = Promise.resolve();
       pages.forEach(function(p, i){
         chain = chain.then(function(){
           setProgress(10 + (i / pages.length) * 85, "Přidávám stranu " + (i + 1) + " / " + pages.length + "…");
-          var canvas = renderCanvas(p.bitmap, p.rotation);
-          var dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-          return doc.embedJpg(dataUrl).then(function(img){
-            var page = doc.addPage([img.width, img.height]);
-            page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
-          });
+          if (q.vector && p.src){
+            // bezeztrátově: zkopírovat původní stranu PDF
+            var load = srcCache.get(p.src);
+            if (!load){ load = PDFDocument.load(p.src.bytes, { ignoreEncryption: true }); srcCache.set(p.src, load); }
+            return load.then(function(src){
+              return doc.copyPages(src, [p.pageNum - 1]);
+            }).then(function(cp){
+              var pg = cp[0];
+              if (p.rotation) pg.setRotation(PDFLib.degrees(((pg.getRotation().angle + p.rotation) % 360 + 360) % 360));
+              doc.addPage(pg);
+            });
+          }
+          return outputCanvas(p, q).then(function(canvas){ return addJpgPage(doc, p, canvas, q); });
         });
       });
       return chain.then(function(){ return doc.save(); });
@@ -684,6 +768,10 @@
     if (lastPdfBytes) download(lastPdfBytes, lastName);
   });
 
+  el("quality").addEventListener("change", updateQualityHint);
+  el("doRed").addEventListener("change", updateQualityHint);
+  el("doOcr").addEventListener("change", updateQualityHint);
+  updateQualityHint();
   el("doOcr").addEventListener("change", function(){
     runHint.textContent = this.checked
       ? "Vyhledatelné PDF, orientace podle náhledů"
