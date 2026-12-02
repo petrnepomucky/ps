@@ -195,6 +195,7 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .btn[hidden]{display:none}
 @media (max-width:900px){.shell{flex-direction:column}.menu{width:auto;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px 8px}.menu small{display:none}.menu a{white-space:nowrap}.fm{grid-template-columns:1fr}.fm .pv{height:46vh}}
 [hidden]{display:none!important}
+.menu:empty{display:none}
 .evbar input[type=number]{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:150px}
 .evbar input[type=file]{font-size:13px;max-width:100%}
 .evbar .ferr{flex-basis:100%}
@@ -409,6 +410,7 @@ async function load(refresh) {
   if (!API) { if (!DB) showSetupNeeded(); return; }
   if (!TOKEN) return showLogin();
   document.body.classList.remove('anon');
+  if (!DB) { $('#crumbs').innerHTML = ''; $('#view').innerHTML = '<div class="loading"><div class="spin"></div><b>Připravuji data pro první spuštění…</b><br><small>Načítám provozovny, budovy a vybavení z tabulky – může to chvíli trvat.</small></div>'; }
   $('#reloadBtn').disabled = true;
   setStatus('Načítám…');
   try {
