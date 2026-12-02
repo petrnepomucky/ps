@@ -1,4 +1,4 @@
-// Prohlížeč výkresů – poznámky do výkresu (kreslení, šipky, tvary, textové rámečky).
+// CAD výkresy – poznámky do výkresu (kreslení, šipky, tvary, textové rámečky).
 // Poznámky se neukládají; jdou jen vytisknout nebo stáhnout jako PDF / obrázek aktuálního zobrazení.
 (function () {
   'use strict';
@@ -329,7 +329,7 @@
         const jpg = await doc.embedJpg(await (await fetch(c.toDataURL('image/jpeg', 0.92))).arrayBuffer());
         const k = Math.min((pw - 2 * m) / c.width, (ph - 2 * m) / c.height), w = c.width * k, h = c.height * k;
         doc.addPage([pw, ph]).drawImage(jpg, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
-        doc.setTitle(fileBase() + ' – poznámky'); doc.setCreator('Prohlížeč výkresů');
+        doc.setTitle(fileBase() + ' – poznámky'); doc.setCreator('CAD výkresy');
         const url = URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' }));
         download(url, fileBase() + '_poznamky.pdf'); setTimeout(() => URL.revokeObjectURL(url), 10000);
         toast('PDF uloženo do Stažených souborů.');

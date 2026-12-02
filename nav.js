@@ -14,7 +14,7 @@
     ['porovnani.html', 'Porovnání'],
     ['komprimace.html', 'Komprimace'],
     ['tisk.html', 'Hromadný tisk'],
-    ['vykresy.html', 'Výkresy'],
+    ['vykresy.html', 'CAD výkresy'],
     ['ifc.html', '3D model IFC/OBJ'],
     ['cad-ifc.html', 'CAD → IFC'],
     ['skladani.html', 'Skládání skenů'],

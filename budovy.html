@@ -1195,7 +1195,7 @@ async function openCad(id, name) {
     document.body.insertAdjacentHTML('beforeend', '<div id="cadBox" style="position:fixed;inset:0;z-index:950;background:#fff;display:flex;flex-direction:column">' +
       '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:#00532a;color:#fff;font:600 13px Segoe UI,Arial,sans-serif">' +
       '<button id="cadBack" style="background:#f27d00;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer">← Zpět</button><span id="cadName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>' +
-      '<span id="cadSt" style="margin-left:auto;opacity:.85"></span></div><iframe id="cadF" title="Prohlížeč výkresů" style="flex:1;border:0;width:100%"></iframe></div>');
+      '<span id="cadSt" style="margin-left:auto;opacity:.85"></span></div><iframe id="cadF" title="CAD výkresy" style="flex:1;border:0;width:100%"></iframe></div>');
     box = $('#cadBox');
     $('#cadBack').onclick = () => { box.style.display = 'none'; $('#cadF').src = 'about:blank'; };
   }
