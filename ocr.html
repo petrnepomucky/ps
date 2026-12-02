@@ -221,6 +221,16 @@
       <button class="btn primary" id="run">Vytvořit PDF</button>
       <span class="hint" id="runHint">Vyhledatelné PDF, orientace podle náhledů</span>
     </div>
+    <div class="actions" style="margin-top:10px">
+      <button class="btn" id="runPng" style="padding:11px 18px;font-size:14px">Uložit jako PNG</button>
+      <select id="pngDpi" title="Rozlišení obrázku – čím víc, tím čitelnější kóty a větší soubor" style="padding:9px;border:1px solid var(--line);border-radius:8px;font-size:13px">
+        <option value="200">200 dpi</option>
+        <option value="300" selected>300 dpi – kóty čitelné</option>
+        <option value="400">400 dpi</option>
+        <option value="600">600 dpi – maximum</option>
+      </select>
+      <span class="hint">Každá strana jako samostatný obrázek v plném rozlišení (i jednotlivě tlačítkem PNG u náhledu).</span>
+    </div>
 
     <div class="progress" id="prog">
       <div class="track"><div class="fill" id="progFill"></div></div>
@@ -478,6 +488,7 @@
       tools.appendChild(mkBtn("↺", "Otočit vlevo", function(){ rotate(p, -90); }));
       tools.appendChild(mkBtn("↻", "Otočit vpravo", function(){ rotate(p, 90); }));
       tools.appendChild(mkBtn("⇅", "Auto (zkušební)", function(ev){ autoRotate(p, ev.target); }));
+      tools.appendChild(mkBtn("PNG", "Uložit tuto stranu jako PNG", function(ev){ exportPng([p], ev.target); }));
       if (i > 0) tools.appendChild(mkBtn("←", "Posunout dopředu", function(){ move(i, -1); }));
       if (i < pages.length - 1) tools.appendChild(mkBtn("→", "Posunout dozadu", function(){ move(i, 1); }));
       var del = mkBtn("✕", "Odebrat", function(){ pages.splice(i, 1); renderPages(); });
@@ -763,6 +774,37 @@
       return chain.then(function(){ return merged.save(); });
     });
   }
+
+  /* ---------- export do PNG ---------- */
+  function exportPng(list, btn){
+    if (el("doRed").checked){ toast("PNG se ukládá bez začernění. Pro redigovaný výstup použij PDF, nebo začernění vypni."); return; }
+    var dpi = +el("pngDpi").value, q = { dpi: dpi, maxImg: 0 };
+    var old = btn.textContent; btn.disabled = true; runBtn.disabled = true;
+    var big = 0, chain = Promise.resolve();
+    list.forEach(function(p, k){
+      chain = chain.then(function(){
+        btn.textContent = list.length > 1 ? "PNG " + (k + 1) + "/" + list.length + "…" : "…";
+        return outputCanvas(p, q).then(function(c){
+          if (p.src){ var want = p.ptW * p.ptH * (dpi / 72) * (dpi / 72); if (c.width * c.height < want * 0.97) big = Math.max(big, Math.round(dpi * Math.sqrt(c.width * c.height / want))); }
+          return new Promise(function(res, rej){
+            c.toBlob(function(b){ c.width = c.height = 0; b ? res(b) : rej(new Error("Obrázek je pro prohlížeč příliš velký – zkus nižší dpi.")); }, "image/png");
+          });
+        }).then(function(blob){
+          var base = p.name.replace(/\.(pdf|jpe?g|png|webp|heic)\b/ig, "").replace(/[\\/:*?"<>|·]+/g, " ").replace(/\s+/g, " ").trim() || "strana";
+          var url = URL.createObjectURL(blob), a = document.createElement("a");
+          a.href = url; a.download = base + "_" + dpi + "dpi.png";
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function(){ URL.revokeObjectURL(url); }, 8000);
+          return new Promise(function(r){ setTimeout(r, 400); });
+        });
+      });
+    });
+    chain.then(function(){
+      toast(big ? "Uloženo. Strana je velmi velká – rozlišení omezeno na cca " + big + " dpi (limit prohlížeče)." : "PNG uloženo (" + dpi + " dpi).");
+    }).catch(function(err){ console.error(err); toast("Export PNG selhal: " + (err && err.message ? err.message : "neznámá chyba")); })
+      .then(function(){ btn.textContent = old; btn.disabled = false; runBtn.disabled = false; });
+  }
+  el("runPng").addEventListener("click", function(){ if (pages.length) exportPng(pages.slice(), this); });
 
   el("again").addEventListener("click", function(){
     if (lastPdfBytes) download(lastPdfBytes, lastName);
