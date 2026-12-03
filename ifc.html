@@ -246,8 +246,11 @@ function clearModel() {
   objInfo = null; clearMeasure(); clearDims(); renames.clear(); removeLabels(dxfLabels); dxfLabels = []; DXF_SRC = null; plCancel();
 }
 
+let LAST_FILES = [];
 async function openFiles(list) {
   const files = [...(list || [])];
+  if (files.length) LAST_FILES = files;
+  SB_TARGET = null; sbButton();
   const ifcF = files.find(f => /\.ifc$/i.test(f.name)), objF = files.find(f => /\.obj$/i.test(f.name)), dxfF = files.find(f => /\.dxf$/i.test(f.name));
   if (ifcF) return openFile(ifcF);
   if (objF) return openObj(objF, files);
@@ -391,10 +394,20 @@ async function openDxf(file) {
             break;
           }
           case 'LWPOLYLINE': {
-            const el = num(38), xs = g.filter(q => q[0] === 10).map(q => +q[1]), ys = g.filter(q => q[0] === 20).map(q => +q[1]);
-            const pts = xs.map((x, i) => P(x, ys[i] || 0, el));
-            for (let i = 1; i < pts.length; i++) seg(pts[i - 1], pts[i]);
-            if (num(70) & 1 && pts.length > 2) seg(pts[pts.length - 1], pts[0]);
+            const el = num(38), vs = [];
+            for (const [c, v] of g) { if (c === 10) vs.push({ x: +v, y: 0, b: 0 }); else if (c === 20 && vs.length) vs[vs.length - 1].y = +v; else if (c === 42 && vs.length) vs[vs.length - 1].b = +v; }
+            const closed = num(70) & 1, pts = vs.map(v => P(v.x, v.y, el));
+            const n = vs.length, last = closed ? n : n - 1;
+            for (let i = 0; i < last; i++) {
+              const A = vs[i], B = vs[(i + 1) % n];
+              if (!A.b) { seg(pts[i], pts[(i + 1) % n]); continue; }
+              // oblouk podle vydutí (bulge)
+              const th = 4 * Math.atan(A.b), dx = B.x - A.x, dy = B.y - A.y, ch = Math.hypot(dx, dy); if (ch < 1e-12) continue;
+              const r = ch / (2 * Math.sin(th / 2)), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, hgt = r * Math.cos(th / 2);
+              const cx = mx - dy / ch * hgt, cy = my + dx / ch * hgt, a0 = Math.atan2(A.y - cy, A.x - cx), seg_n = Math.max(6, Math.ceil(Math.abs(th) / (Math.PI / 18)));
+              let prev = pts[i];
+              for (let j = 1; j <= seg_n; j++) { const t = a0 + th * j / seg_n, q = P(cx + Math.abs(r) * Math.cos(t), cy + Math.abs(r) * Math.sin(t), el); seg(prev, q); prev = q; }
+            }
             L.pts.push(...pts); break;
           }
           case 'POLYLINE': e.poly = { closed: num(70) & 1, pts: [] }; walk.lastPoly = e.poly; walk.lastLay = L; break;
@@ -899,6 +912,7 @@ function eqLoad(label) {
   eqDirty = false; eqRender();
 }
 function eqStore() { eqDirty = true; try { localStorage.setItem(eqKey, JSON.stringify(EQ)); } catch (e) {} $('eqSave').disabled = false; }
+window.__eqDirtyLocal = () => eqDirty;
 function eqClearAll() { EQ.forEach(m => m._lbl && removeLabels([m._lbl])); EQ = []; }
 function storeyOf(id) {
   let cur = id, guard = 0;
@@ -973,9 +987,83 @@ $('eqExport').onclick = () => {
   a.download = 'vybaveni-' + ($('fileName').textContent.split(' · ')[0] || 'model') + '.csv'; a.click();
 };
 $('eqSave').onclick = () => {
-  $('eqSave').disabled = true;
-  parent.postMessage({ type: 'ps-3d-save', markers: EQ.map(({ _lbl, ...m }) => m) }, location.origin);
+  if (EXT && EXT.canSave) {
+    $('eqSave').disabled = true;
+    parent.postMessage({ type: 'ps-3d-save', markers: EQ.map(({ _lbl, ...m }) => m) }, location.origin);
+  } else sbOpen();
 };
+
+/* ── uložení modelu se značkami do Správy budov z tohoto prohlížeče (samostatně / z CAD výkresů) ── */
+const SB_DEFAULT_API = 'https://script.google.com/macros/s/AKfycbyCu7U4SFg4FDqsbrdQiCAIXndjhOTNpv2LbRj3M1VuRzVnqc2Cjzmrk27XGsxtVT78/exec';
+let SB_TARGET = null;   // { budova, name, sideId } – kam už byl model uložen
+function sbLs(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function sbCtx() {
+  const token = sbLs('sb.token'); let raw = null;
+  try { raw = JSON.parse(sbLs('sb.data') || 'null'); } catch (e) {}
+  return { token, api: sbLs('sb.api') || SB_DEFAULT_API, raw };
+}
+function sbButton() {
+  const c = sbCtx(), ok = !(EXT && EXT.canSave) && c.token && c.raw && c.raw.tables && c.raw.tables.budovy;
+  if (!(EXT && EXT.canSave)) $('eqSave').style.display = ok ? '' : 'none';
+  if (ok) { $('eqSave').disabled = false; $('eqSave').title = 'Uložit model i se značkami k budově ve Správě budov'; }
+}
+async function sbPost(body) {
+  const c = sbCtx(), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 180000);
+  let d;
+  try {
+    const r = await fetch(c.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token: c.token }, body)), signal: ctl.signal });
+    d = await r.json();
+  } catch (e) { throw new Error('Server Správy budov neodpověděl.'); } finally { clearTimeout(tm); }
+  if (!d.ok) throw new Error(/Přihlášení vypršelo/.test(d.error) ? 'Přihlášení vypršelo – přihlas se znovu ve Správě budov a zkus to znovu.' : d.error);
+  return d;
+}
+const sbId = () => [...crypto.getRandomValues(new Uint8Array(4))].map(x => x.toString(16).padStart(2, '0')).join('');
+const sbB64 = bytes => { let s = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+function sbOpen() {
+  const c = sbCtx();
+  if (!c.token || !c.raw) { toast('Nejdřív se přihlas ve Správě budov (ps.yey.cz/budovy.html), pak to zkus znovu.', 6000); return; }
+  const T = c.raw.tables, prov = new Map((T.provozovny || []).map(p => [p.Provozovna_ID, p.Nazev_Provozovny || p.Provozovna_ID]));
+  const bud = (T.budovy || []).map(b => ({ id: b.Budova_ID, name: b.Nazev_Budovy || b.Budova_ID, p: prov.get(b.Provozovna_ID) || b.Provozovna_ID || '' }))
+    .sort((a, b) => (a.p + a.name).localeCompare(b.p + b.name, 'cs'));
+  const groups = [...new Set(bud.map(b => b.p))];
+  const base = (DXF_SRC ? DXF_SRC.name : (LAST_FILES[0] || {}).name || 'model').replace(/[\\/]/g, '_');
+  const nm = /\.dxf$/i.test(base) && !/3d|dr[aá]t|wire/i.test(base) ? base.replace(/\.dxf$/i, '_3D.dxf') : base;
+  $('sbBud').innerHTML = '<option value="">– vyber budovu –</option>' + groups.map(g => '<optgroup label="' + esc(g) + '">' + bud.filter(b => b.p === g).map(b => '<option value="' + esc(b.id) + '"' + (SB_TARGET && SB_TARGET.budova === b.id ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</optgroup>').join('');
+  $('sbName').value = SB_TARGET ? SB_TARGET.name : nm;
+  $('sbName').disabled = !!SB_TARGET; $('sbBud').disabled = !!SB_TARGET;
+  $('sbInfo').textContent = SB_TARGET ? 'Model už je u budovy uložený – uloží se jen aktuální značky (' + EQ.length + ').' : 'Uloží se model a ' + EQ.length + ' značek. Ve Správě budov ho pak otevřeš tlačítkem 🧊 3D model u budovy.';
+  $('sbErr').textContent = ''; $('sbModal').hidden = false;
+}
+$('sbCancel').onclick = () => { $('sbModal').hidden = true; };
+$('sbForm').onsubmit = async e => {
+  e.preventDefault();
+  const budova = $('sbBud').value, name = $('sbName').value.trim();
+  if (!budova) { $('sbErr').textContent = 'Vyber budovu.'; return; }
+  if (!name) { $('sbErr').textContent = 'Vyplň název souboru.'; return; }
+  const B = $('sbOk'); B.disabled = true; B.textContent = 'Ukládám…'; $('sbErr').textContent = '';
+  try {
+    if (!SB_TARGET) {
+      // 1) model (DXF beze změny, u OBJ i MTL a textury)
+      const files = DXF_SRC ? [new File([DXF_SRC.text], name)] : LAST_FILES.map((f, i) => i === 0 ? new File([f], name) : f);
+      for (const f of files) {
+        if (f.size > 15 * 1024 * 1024) throw new Error('Soubor ' + f.name + ' je větší než 15 MB.');
+        B.textContent = 'Nahrávám ' + f.name + '…';
+        await sbPost({ action: 'upload', budova, oblast: 'soubory', name: f.name, popis: f === files[0] ? '3D model (zákres značek / požárních ucpávek)' : 'Příloha 3D modelu', newId: sbId(), data: sbB64(await f.arrayBuffer()) });
+      }
+      SB_TARGET = { budova, name, sideId: null };
+    }
+    // 2) značky vedle modelu (stejný formát jako ukládá Správa budov: <model>.vybaveni.json)
+    B.textContent = 'Ukládám značky…';
+    const json = JSON.stringify({ model: SB_TARGET.name, saved: new Date().toISOString(), markers: EQ.map(({ _lbl, ...m }) => m) });
+    const d = await sbPost({ action: 'upload', budova: SB_TARGET.budova, oblast: 'soubory', name: SB_TARGET.name + '.vybaveni.json', popis: 'Zakreslené značky (ucpávky, vybavení) ve 3D modelu', newId: sbId(), data: btoa(unescape(encodeURIComponent(json))) });
+    if (SB_TARGET.sideId) { try { await sbPost({ action: 'remove', id: SB_TARGET.sideId }); } catch (x) {} }
+    SB_TARGET.sideId = d.row && d.row.Soubor_ID;
+    eqDirty = false; $('sbModal').hidden = true;
+    toast('Uloženo do Správy budov ✓ – model najdeš u budovy pod 🧊 3D model (po Obnovit).', 6000);
+  } catch (x) { $('sbErr').textContent = x.message; }
+  finally { B.disabled = false; B.textContent = 'Uložit'; }
+};
+
 
 /* ── zobrazení: pohledy, body, značky ── */
 let showPts = false;
@@ -1086,15 +1174,26 @@ function dxfWithMarkers() {
   const i0 = t.search(/\n\s*ENTITIES\s*\r?\n/); if (i0 < 0) { toast('V DXF chybí sekce ENTITIES'); return; }
   const rest = t.slice(i0), m = rest.search(/\n\s*0\s*\r?\nENDSEC/); if (m < 0) return;
   const at = i0 + m, nl = t.includes('\r\n') ? '\r\n' : '\n';
-  const out = [];
-  const L = (lay, c, a, b) => out.push('0', 'LINE', '8', lay, '62', c, '10', a[0], '20', a[1], '30', a[2], '11', b[0], '21', b[1], '31', b[2]);
+  const out = [], f = v => (+v).toFixed(4);
+  const L = (lay, c, a, b) => out.push('0', 'LINE', '8', lay, '62', c, '10', f(a[0]), '20', f(a[1]), '30', f(a[2]), '11', f(b[0]), '21', f(b[1]), '31', f(b[2]));
+  const C = (lay, c, x, y, z, r) => out.push('0', 'CIRCLE', '8', lay, '62', c, '10', f(x), '20', f(y), '30', f(z), '40', f(r));
+  // plný kruh = uzavřená křivka ze dvou půlkruhů s tloušťkou (jako DONUT)
+  const DISK = (lay, c, x, y, z, r) => out.push('0', 'LWPOLYLINE', '8', lay, '62', c, '90', '2', '70', '1', '43', f(r), '38', f(z),
+    '10', f(x - r / 2), '20', f(y), '42', '1', '10', f(x + r / 2), '20', f(y), '42', '1');
+  const T = (lay, c, x, y, z, h, txt) => out.push('0', 'TEXT', '8', lay, '62', c, '10', f(x), '20', f(y), '30', f(z), '40', f(h), '1', txt.replace(/[\r\n]/g, ' '));
   EQ.forEach(q => {
-    const X = q.x / k, Y = -q.z / k, Z = q.y / k, s = 0.15 / k, lay = q.k === 'p' || q.k === 'q' ? 'UCPAVKY' : 'VYBAVENI', c = q.k === 'p' ? '1' : q.k === 'q' ? '8' : '3';
-    const f = v => (+v).toFixed(4);
+    const X = q.x / k, Y = -q.z / k, Z = q.y / k, u = 1 / k;
+    const fire = q.k === 'p' || q.k === 'q', lay = fire ? 'UCPAVKY' : 'VYBAVENI', c = q.k === 'p' ? '1' : q.k === 'q' ? '30' : '3';
     out.push('0', 'POINT', '8', lay, '62', c, '10', f(X), '20', f(Y), '30', f(Z));
-    L(lay, c, [f(X - s), f(Y), f(Z)], [f(X + s), f(Y), f(Z)]); L(lay, c, [f(X), f(Y - s), f(Z)], [f(X), f(Y + s), f(Z)]); L(lay, c, [f(X), f(Y), f(Z - s)], [f(X), f(Y), f(Z + s)]);
-    const txt = [eqKind(q.k)[2] + ': ' + q.name, q.ei, q.pr, q.sys, q.st].filter(Boolean).join(' | ').replace(/[\r\n]/g, ' ');
-    out.push('0', 'TEXT', '8', lay, '62', c, '10', f(X + s), '20', f(Y), '30', f(Z + s), '40', f(0.12 / k), '1', txt);
+    DISK(lay, c, X, Y, Z, 0.25 * u);                    // plný kruh ⌀ 25 cm
+    C(lay, c, X, Y, Z, 0.30 * u);                       // kroužek ⌀ 60 cm
+    L(lay, c, [X - 0.45 * u, Y, Z], [X + 0.45 * u, Y, Z]); L(lay, c, [X, Y - 0.45 * u, Z], [X, Y + 0.45 * u, Z]);   // osový kříž
+    if (Z > 0.05 * u) {                                 // svislice k podlaze ±0 + značka na podlaze
+      L(lay, c, [X, Y, 0], [X, Y, Z]); C(lay, c, X, Y, 0, 0.15 * u);
+    }
+    T(lay, c, X + 0.40 * u, Y + 0.10 * u, Z, 0.22 * u, q.name || eqKind(q.k)[2]);
+    const info = [fire ? eqKind(q.k)[2] : '', q.ei, q.pr, q.sys, q.st, 'výška ' + (q.y).toFixed(2) + ' m'].filter(Boolean).join(' | ');
+    T(lay + '_POPIS', c, X + 0.40 * u, Y - 0.22 * u, Z, 0.12 * u, info);
   });
   const res = t.slice(0, at) + nl + out.join(nl) + t.slice(at);
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([res], { type: 'application/dxf' }));
@@ -1129,6 +1228,16 @@ window.__eqDirty = () => eqDirty && EXT && EXT.canSave;
 init().catch(e => console.error(e));
 </script>
 <script src="/nav.js" defer></script>
+<div class="eqmodal" id="sbModal" hidden>
+  <form class="eqbox" id="sbForm">
+    <h3>Uložit do Správy budov</h3>
+    <label>Budova<select id="sbBud"></select></label>
+    <label>Název souboru modelu<input id="sbName"></label>
+    <div class="eqinfo" id="sbInfo"></div>
+    <div class="ferr" id="sbErr" style="color:#c62828;font-size:13px"></div>
+    <div class="eqacts"><span style="flex:1"></span><button type="button" class="btn" id="sbCancel">Zrušit</button><button class="btn primary" id="sbOk">Uložit</button></div>
+  </form>
+</div>
 <div class="eqmodal" id="eqModal" hidden>
   <form class="eqbox" id="eqForm">
     <h3 id="eqTitle">Nové vybavení</h3>
