@@ -25,7 +25,7 @@
     <div class="mark"><span>N</span></div>
     <div>
       <h1>CAD výkresy</h1>
-      <p>Zobrazení výkresů DWG, DXF a 3D modelů IFC a OBJ přímo v prohlížeči</p>
+      <p>Zobrazení výkresů DWG, DXF a 3D modelů IFC, OBJ a 3D DXF (Leica DISTO) přímo v prohlížeči</p>
     </div>
     <button class="info-btn" id="infoBtn" title="O nástroji" aria-label="O nástroji" onclick="document.getElementById('infoModal').hidden=false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="20" height="20"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11.5" x2="12" y2="16"/><line x1="12" y1="8" x2="12" y2="8"/></svg>
@@ -55,7 +55,7 @@
       <div class="drop" id="drop" role="button" tabindex="0" aria-label="Otevřít výkres">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
         <strong>Přetáhni sem výkres nebo klikni</strong>
-        <small>Soubory DWG, DXF a 3D modely IFC a OBJ</small>
+        <small>Soubory DWG, DXF (i 3D z Leica DISTO) a 3D modely IFC a OBJ</small>
         <div class="note">Výkres se zpracuje jen u tebe v prohlížeči, nikam se neodesílá.<br>Ovládání: kolečko myši = zoom, tažení = posun (na telefonu dvěma prsty).</div>
       </div>
     </div>
@@ -113,6 +113,7 @@
   <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:#00532a;color:#fff;font:600 13px Segoe UI,Arial,sans-serif">
     <button id="ifcBack" style="background:#f27d00;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer">← Zpět na výkresy</button>
     <span id="ifcName" style="opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+    <button id="ifc2d" hidden style="margin-left:auto;background:#fff;color:#00532a;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer">Zobrazit ve 2D</button>
   </div>
   <iframe id="ifcFrame" title="Prohlížeč 3D modelů" style="flex:1;border:0;width:100%"></iframe>
 </div>
@@ -122,6 +123,18 @@
   var box=document.getElementById('ifcBox'),fr=document.getElementById('ifcFrame'),pending=null,loaded=false;
   box.style.display='none';
   function is3d(fl){return [].some.call(fl||[],function(f){return /\.(ifc|obj)$/i.test(f.name);});}
+  /* 3D DXF (např. export Measure 3D z Leica DISTO X6): má v modelovém prostoru nenulové souřadnice Z */
+  function dxf3d(f){
+    return f.slice(0,20*1024*1024).text().then(function(t){
+      var i=t.indexOf('\nENTITIES'); if(i<0)return false; var L=t.slice(i).split(/\r?\n/),n=0,ps=false;
+      for(var k=0;k+1<L.length;k+=2){var c=L[k].trim(),v=L[k+1].trim();
+        if(c==='0'){ps=false;if(v==='ENDSEC')break;continue;}
+        if(c==='67'&&v==='1')ps=true;
+        if(!ps&&(c==='30'||c==='31'||c==='38')&&Math.abs(+v)>1e-6&&++n>2)return true;}
+      return false;
+    }).catch(function(){return false;});
+  }
+  var bypass=null;   // soubor, který se má otevřít ve 2D i přes 3D obsah
   function send(){if(pending&&loaded){fr.contentWindow.postMessage({type:'ps-ifc-file',files:pending},location.origin);pending=null;}}
   fr.addEventListener('load',function(){loaded=true;send();});
   function openIfc(f){
@@ -129,8 +142,25 @@
     if(!fr.src){fr.src='/ifc.html?embed=1';}else send();
   }
   document.getElementById('ifcBack').onclick=function(){box.hidden=true;box.style.display='none';};
-  document.addEventListener('change',function(e){var t=e.target;if(t&&t.id==='file'&&t.files&&is3d(t.files)){e.stopImmediatePropagation();openIfc(t.files);t.value='';}},true);
-  window.addEventListener('drop',function(e){var f=e.dataTransfer&&e.dataTransfer.files;if(is3d(f)){e.preventDefault();e.stopImmediatePropagation();var d=document.getElementById('drop');d&&d.classList.remove('hot');openIfc(f);}},true);
+  var last2d=null;
+  document.getElementById('ifc2d').onclick=function(){
+    if(!last2d)return; box.hidden=true;box.style.display='none';
+    var inp=document.getElementById('file'),dt=new DataTransfer();dt.items.add(last2d);bypass=last2d;inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  function maybeDxf(fl,go2d){
+    var f=fl&&fl.length===1&&/\.dxf$/i.test(fl[0].name)?fl[0]:null;
+    if(!f||f===bypass){bypass=null;return false;}
+    dxf3d(f).then(function(is){ if(is){last2d=f;document.getElementById('ifc2d').hidden=false;openIfc([f]);} else {bypass=f;go2d(f);} });
+    return true;
+  }
+  function go2dInput(f){var inp=document.getElementById('file'),dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));}
+  document.addEventListener('change',function(e){var t=e.target;if(!t||t.id!=='file'||!t.files)return;
+    if(is3d(t.files)){e.stopImmediatePropagation();document.getElementById('ifc2d').hidden=true;openIfc(t.files);t.value='';return;}
+    var fl=[].slice.call(t.files);if(maybeDxf(fl,go2dInput)){e.stopImmediatePropagation();t.value='';}},true);
+  window.addEventListener('drop',function(e){var f=e.dataTransfer&&e.dataTransfer.files;if(!f)return;
+    var d=document.getElementById('drop');
+    if(is3d(f)){e.preventDefault();e.stopImmediatePropagation();d&&d.classList.remove('hot');document.getElementById('ifc2d').hidden=true;openIfc(f);return;}
+    if(maybeDxf([].slice.call(f),go2dInput)){e.preventDefault();e.stopImmediatePropagation();d&&d.classList.remove('hot');}},true);
 })();
 </script>
 <script>

@@ -111,7 +111,7 @@ li.closed>ul{display:none}
 <header>
   <div class="bar">
     <div class="mark"><span>N</span></div>
-    <div><h1>Prohlížeč 3D modelů</h1><p>IFC (BIM) i OBJ: 3D model, strom a vlastnosti prvků</p></div>
+    <div><h1>Prohlížeč 3D modelů</h1><p>IFC (BIM), OBJ a 3D DXF: 3D model, strom a vlastnosti prvků</p></div>
   </div>
   <div class="accent"></div>
 </header>
@@ -127,7 +127,7 @@ li.closed>ul{display:none}
   <button class="btn save3" id="eqSave" style="display:none" title="Uložit zakreslené vybavení ke 3D modelu ve Správě budov">💾 Uložit do Správy budov</button>
   <button class="btn" id="saveBtn" disabled title="Uloží IFC se změněnými názvy prvků" style="display:none">⬇ Uložit IFC</button>
   <button class="btn" id="bgBtn">◐ Pozadí</button>
-  <input type="file" id="file" accept=".ifc,.obj,.mtl,.jpg,.jpeg,.png" multiple hidden>
+  <input type="file" id="file" accept=".ifc,.obj,.mtl,.jpg,.jpeg,.png,.dxf" multiple hidden>
   <span class="file" id="fileName"></span>
 </div>
 <div class="main">
@@ -140,7 +140,7 @@ li.closed>ul{display:none}
       <div class="drop" id="drop" role="button" tabindex="0">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
         <strong>Přetáhni sem model nebo klikni</strong>
-        <small>IFC (IFC2x3, IFC4) a OBJ · k OBJ můžeš přidat i .mtl a textury (vyber je naráz)</small>
+        <small>IFC (IFC2x3, IFC4), OBJ a 3D DXF (např. Leica DISTO X6 – Measure 3D) · k OBJ můžeš přidat i .mtl a textury (vyber je naráz)</small>
         <div class="note">Model se zpracuje jen u tebe v prohlížeči, nikam se neodesílá.<br>Ovládání: levé tlačítko = otáčení, pravé = posun, kolečko = zoom, klik = výběr prvku.<br>Na telefonu: jeden prst otáčí, dva prsty posouvají a zoomují.</div>
       </div>
     </div>
@@ -196,6 +196,8 @@ const meshesById = new Map();   // expressID → [mesh]
 const matCache = new Map();
 const selMat = new THREE.MeshLambertMaterial({ color: 0xf27d00, side: THREE.DoubleSide, depthTest: true });
 let selected = [];
+const selLineMat = new THREE.LineBasicMaterial({ color: 0xf27d00 }), selPtMat = new THREE.PointsMaterial({ color: 0xf27d00, size: 10, sizeAttenuation: false });
+let dxfLabels = [];
 let objInfo = null;            // údaje o prvcích OBJ (id → info)
 const parentOf = new Map();
 const childrenOf = new Map();   // expressID → node (prostorová struktura)
@@ -215,15 +217,16 @@ function clearModel() {
   modelGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   modelGroup.clear(); meshesById.clear(); childrenOf.clear(); parentOf.clear(); eqClearAll();
   if (modelID !== null) { try { ifc.CloseModel(modelID); } catch (e) {} modelID = null; }
-  objInfo = null; clearMeasure(); clearDims(); renames.clear();
+  objInfo = null; clearMeasure(); clearDims(); renames.clear(); removeLabels(dxfLabels); dxfLabels = [];
 }
 
 async function openFiles(list) {
   const files = [...(list || [])];
-  const ifcF = files.find(f => /\.ifc$/i.test(f.name)), objF = files.find(f => /\.obj$/i.test(f.name));
+  const ifcF = files.find(f => /\.ifc$/i.test(f.name)), objF = files.find(f => /\.obj$/i.test(f.name)), dxfF = files.find(f => /\.dxf$/i.test(f.name));
   if (ifcF) return openFile(ifcF);
   if (objF) return openObj(objF, files);
-  if (files.length) toast('Vyber soubor .ifc nebo .obj');
+  if (dxfF) return openDxf(dxfF);
+  if (files.length) toast('Vyber soubor .ifc, .obj nebo 3D .dxf');
 }
 
 function modelLoaded(label) {
@@ -296,13 +299,159 @@ async function openObj(file, all) {
   } finally { busy(false); setTimeout(() => urls.forEach(u => URL.revokeObjectURL(u)), 15000); }
 }
 
+/* ── 3D DXF (např. Leica DISTO X6 / DISTO Plan – Measure 3D) ── */
+const DXF_UNITS = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1, 14: 0.1 };
+const ACI = [0x000000, 0xff0000, 0xffff00, 0x00ff00, 0x00ffff, 0x0000ff, 0xff00ff, 0x2d3436, 0x808080, 0xc0c0c0];
+function parseDxf(text) {
+  const L = text.split(/\r?\n/), pairs = [];
+  for (let i = 0; i + 1 < L.length; i += 2) pairs.push([parseInt(L[i], 10), L[i + 1].trim()]);
+  let units = 0;
+  for (let i = 0; i < pairs.length; i++) if (pairs[i][0] === 9 && pairs[i][1] === '$INSUNITS') { units = +pairs[i + 1][1]; break; }
+  // rozdělit na entity (sekce BLOCKS a ENTITIES)
+  const blocks = new Map(), ents = [];
+  let sec = '', cur = null, blk = null;
+  const flush = () => { if (cur) { (blk ? blk.ents : ents).push(cur); cur = null; } };
+  for (const [c, v] of pairs) {
+    if (c === 0) {
+      flush();
+      if (v === 'SECTION') { sec = '?'; continue; }
+      if (v === 'ENDSEC') { sec = ''; blk = null; continue; }
+      if (sec === 'BLOCKS' && v === 'BLOCK') { blk = { name: '', base: [0, 0, 0], ents: [], hdr: true }; continue; }
+      if (sec === 'BLOCKS' && v === 'ENDBLK') { if (blk && blk.name) blocks.set(blk.name, blk); blk = null; continue; }
+      if (sec === 'BLOCKS' || sec === 'ENTITIES') { if (blk) blk.hdr = false; cur = { t: v, g: [] }; }
+      continue;
+    }
+    if (sec === '?' && c === 2) { sec = v; continue; }
+    if (blk && blk.hdr) { if (c === 2) blk.name = v; if (c === 10) blk.base[0] = +v; if (c === 20) blk.base[1] = +v; if (c === 30) blk.base[2] = +v; continue; }
+    if (cur) cur.g.push([c, v]);
+  }
+  flush();
+  return { units, blocks, ents };
+}
+async function openDxf(file) {
+  busy(true, 'Čtu DXF…');
+  try {
+    clearModel();
+    await new Promise(r => setTimeout(r, 30));
+    const D = parseDxf(await file.text());
+    const k = DXF_UNITS[D.units] || 1;
+    const layers = new Map();   // vrstva → { segs:[], pts:[], faces:[], color }
+    const texts = [];
+    const lay = n => { let o = layers.get(n); if (!o) layers.set(n, o = { segs: [], pts: [], faces: [], color: null }); return o; };
+    const segKeys = new Set();
+    const V = (x, y, z) => new THREE.Vector3(x * k, z * k, -y * k);   // DXF Z nahoru → three.js Y nahoru
+    function walk(list, M, depth) {
+      for (const e of list) {
+        const g = e.g, get = (c, d) => { const x = g.find(q => q[0] === c); return x ? x[1] : d; }, num = (c, d = 0) => +get(c, d) || 0;
+        if (+get(67, 0) === 1) continue;   // paper space (rámeček výkresu)
+        const L = lay(get(8, '0'));
+        const col = +get(62, 256); if (col > 0 && col < 256 && L.color === null) L.color = col;
+        const P = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(M); return V(v.x, v.y, v.z); };
+        const seg = (a, b) => {
+          const key = [a, b].map(v => v.toArray().map(n => n.toFixed(5)).join()).sort().join('|');
+          if (a.distanceTo(b) < 1e-9 || segKeys.has(key)) return;   // DISTO Plan exportuje čáry dvakrát
+          segKeys.add(key); L.segs.push(a, b);
+        };
+        switch (e.t) {
+          case 'LINE': { const a = P(num(10), num(20), num(30)), b = P(num(11), num(21), num(31)); seg(a, b); (L.lines = L.lines || []).push([a, b]); break; }
+          case 'POINT': L.pts.push(P(num(10), num(20), num(30))); break;
+          case '3DFACE': case 'SOLID': {
+            const q = [0, 1, 2, 3].map(i => P(num(10 + i), num(20 + i), num(30 + i)));
+            L.faces.push(q[0], q[1], q[2]); if (q[3].distanceTo(q[2]) > 1e-9) L.faces.push(q[0], q[2], q[3]);
+            for (let i = 0; i < 4; i++) seg(q[i], q[(i + 1) % 4]);
+            break;
+          }
+          case 'LWPOLYLINE': {
+            const el = num(38), xs = g.filter(q => q[0] === 10).map(q => +q[1]), ys = g.filter(q => q[0] === 20).map(q => +q[1]);
+            const pts = xs.map((x, i) => P(x, ys[i] || 0, el));
+            for (let i = 1; i < pts.length; i++) seg(pts[i - 1], pts[i]);
+            if (num(70) & 1 && pts.length > 2) seg(pts[pts.length - 1], pts[0]);
+            L.pts.push(...pts); break;
+          }
+          case 'POLYLINE': e.poly = { closed: num(70) & 1, pts: [] }; walk.lastPoly = e.poly; walk.lastLay = L; break;
+          case 'VERTEX': if (walk.lastPoly) walk.lastPoly.pts.push(P(num(10), num(20), num(30))); break;
+          case 'SEQEND': {
+            const pl = walk.lastPoly, LL = walk.lastLay;
+            if (pl) { for (let i = 1; i < pl.pts.length; i++) { const a = pl.pts[i - 1], b = pl.pts[i]; const key = a.toArray().join() + '|' + b.toArray().join(); if (!segKeys.has(key)) { segKeys.add(key); LL.segs.push(a, b); } } if (pl.closed && pl.pts.length > 2) LL.segs.push(pl.pts[pl.pts.length - 1], pl.pts[0]); LL.pts.push(...pl.pts); }
+            walk.lastPoly = null; break;
+          }
+          case 'CIRCLE': case 'ARC': {
+            const cx = num(10), cy = num(20), cz = num(30), r = num(40);
+            let a0 = 0, a1 = Math.PI * 2; if (e.t === 'ARC') { a0 = num(50) * Math.PI / 180; a1 = num(51) * Math.PI / 180; if (a1 <= a0) a1 += Math.PI * 2; }
+            const n = Math.max(8, Math.ceil((a1 - a0) / (Math.PI / 24)));
+            let prev = null;
+            for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n, p = P(cx + r * Math.cos(t), cy + r * Math.sin(t), cz); if (prev) seg(prev, p); prev = p; }
+            break;
+          }
+          case 'TEXT': case 'MTEXT': {
+            const t = get(1, '').replace(/\\P/g, ' ').replace(/\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, '').trim();
+            if (t) texts.push({ t, p: P(num(10), num(20), num(30)) });
+            break;
+          }
+          case 'INSERT': {
+            const B = D.blocks.get(get(2, '')); if (!B || depth > 8) break;
+            const sx = +get(41, 1) || 1, sy = +get(42, 1) || 1, sz = +get(43, 1) || 1, rot = num(50) * Math.PI / 180;
+            const T = new THREE.Matrix4().makeTranslation(num(10), num(20), num(30))
+              .multiply(new THREE.Matrix4().makeRotationZ(rot)).multiply(new THREE.Matrix4().makeScale(sx, sy, sz))
+              .multiply(new THREE.Matrix4().makeTranslation(-B.base[0], -B.base[1], -B.base[2]));
+            walk(B.ents, M.clone().multiply(T), depth + 1);
+            break;
+          }
+        }
+      }
+    }
+    walk(D.ents, new THREE.Matrix4(), 0);
+    // DISTO Plan kreslí u bodů křížek ze dvou krátkých čar se společným středem – bodem je jeho střed, ne konce
+    for (const o of layers.values()) {
+      const byMid = new Map();
+      (o.lines || []).forEach(l => { const m = l[0].clone().add(l[1]).multiplyScalar(0.5), key = m.toArray().map(n => n.toFixed(4)).join(); (byMid.get(key) || byMid.set(key, []).get(key)).push(l); });
+      const marker = new Set();
+      for (const ls of byMid.values()) {
+        if (ls.length < 2) continue;
+        const len = ls.map(l => l[0].distanceTo(l[1]));
+        for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) {
+          const d1 = ls[i][1].clone().sub(ls[i][0]).normalize(), d2 = ls[j][1].clone().sub(ls[j][0]).normalize();
+          if (Math.abs(len[i] - len[j]) < len[i] * 0.05 && Math.abs(d1.dot(d2)) < 0.2) { marker.add(ls[i]); marker.add(ls[j]); }
+        }
+      }
+      (o.lines || []).forEach(l => { if (marker.has(l)) o.pts.push(l[0].clone().add(l[1]).multiplyScalar(0.5)); else o.pts.push(l[0], l[1]); });
+    }
+    objInfo = new Map();
+    let next = 1, nSeg = 0, nPt = 0;
+    const tree = { expressID: 0, name: file.name, children: [] };
+    const add = (obj, name, kind, geo) => {
+      const id = next++; obj.userData.id = id; obj.userData.mat = obj.material; modelGroup.add(obj); meshesById.set(id, [obj]);
+      geo.computeBoundingBox(); const sz = geo.boundingBox.getSize(new THREE.Vector3());
+      objInfo.set(id, { name, kind, verts: geo.attributes.position.count, tris: kind === 'Plochy' ? geo.attributes.position.count / 3 : 0, size: sz, mats: [] });
+      tree.children.push({ expressID: id, name });
+    };
+    for (const [name, o] of layers) {
+      const c = new THREE.Color(o.color && o.color < 10 && o.color !== 7 ? ACI[o.color] : 0x00532a);
+      if (o.faces.length) { const geo = new THREE.BufferGeometry().setFromPoints(o.faces); geo.computeVertexNormals(); add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xc8cdc9, side: THREE.DoubleSide, transparent: true, opacity: .85 })), 'Vrstva ' + name + ' – plochy', 'Plochy', geo); }
+      if (o.segs.length) { const geo = new THREE.BufferGeometry().setFromPoints(o.segs); add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: c })), 'Vrstva ' + name + ' – čáry', 'Čáry', geo); nSeg += o.segs.length / 2; }
+      // body = unikátní vrcholy, aby šlo měřit mezi změřenými body
+      const uniq = new Map(); o.pts.forEach(p => uniq.set(p.toArray().map(n => n.toFixed(4)).join(), p));
+      if (uniq.size) { const geo = new THREE.BufferGeometry().setFromPoints([...uniq.values()]); add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf27d00, size: 7, sizeAttenuation: false })), 'Vrstva ' + name + ' – body', 'Body', geo); nPt += uniq.size; }
+    }
+    childrenOf.set(0, tree); tree.children.forEach(c => childrenOf.set(c.expressID, c));
+    $('tree').innerHTML = `<ul><li><div class="node" data-id="0"><span class="tw">▾</span><span class="nm">${esc(file.name)}</span> <span class="ty">DXF 3D</span></div><ul>` +
+      tree.children.map(c => `<li><div class="node" data-id="${c.expressID}"><span class="tw"></span><span class="nm">${esc(c.name)}</span></div></li>`).join('') + '</ul></li></ul>';
+    modelLoaded(file.name + ' · DXF 3D');
+    texts.slice(0, 400).forEach(x => dxfLabels.push(addLabel(x.t, x.p, 'm')));
+    if (!tree.children.length) toast('V DXF není žádná geometrie v modelovém prostoru', 6000);
+    else toast('Načteno: ' + nSeg + ' čar, ' + nPt + ' bodů' + (D.units === 6 || !D.units ? '' : ' (převedeno na metry)'), 4000);
+  } catch (e) {
+    console.error(e); toast('DXF se nepodařilo načíst: ' + (e.message || e), 6000);
+  } finally { busy(false); }
+}
+
 function showObjProps(id) {
   const fmtM = v => (+v.toFixed(3)).toLocaleString('cs-CZ');
   if (id === 0) {
     const box = new THREE.Box3().setFromObject(modelGroup), sz = box.getSize(new THREE.Vector3());
-    $('props').innerHTML = `<div class="ptitle"><b>Celý model</b><span>OBJ</span></div>` +
+    $('props').innerHTML = `<div class="ptitle"><b>Celý model</b><span>${/DXF/.test($('fileName').textContent) ? 'DXF 3D' : 'OBJ'}</span></div>` +
       table('Model', [['Počet objektů', objInfo.size], ['Rozměr X', fmtM(sz.x)], ['Rozměr Y', fmtM(sz.y)], ['Rozměr Z', fmtM(sz.z)]]) +
-      '<div class="hint">OBJ nemá jednotky – rozměry jsou v jednotkách souboru (obvykle metry).</div>';
+      (/DXF/.test($('fileName').textContent) ? '<div class="hint">Rozměry jsou v metrech.</div>' : '<div class="hint">OBJ nemá jednotky – rozměry jsou v jednotkách souboru (obvykle metry).</div>');
     return;
   }
   const i = objInfo.get(id); if (!i) return;
@@ -446,7 +595,7 @@ function collectIds(id, out) { out.push(id); const n = childrenOf.get(id); if (n
 function clearSel() { selected.forEach(m => (m.material = m.userData.mat)); selected = []; document.querySelectorAll('.node.sel').forEach(n => n.classList.remove('sel')); }
 function select(ids, propId, nodeEl, zoom) {
   clearSel();
-  ids.forEach(id => (meshesById.get(id) || []).forEach(m => { m.material = selMat; selected.push(m); }));
+  ids.forEach(id => (meshesById.get(id) || []).forEach(m => { m.material = m.isPoints ? selPtMat : m.isLine ? selLineMat : selMat; selected.push(m); }));
   if (nodeEl) nodeEl.classList.add('sel');
   if (zoom && selected.length) fitView(selected);
   if (propId != null) Promise.resolve(objInfo ? showObjProps(propId) : showProps(propId)).then(() => afterProps(propId));
@@ -462,7 +611,10 @@ renderer.domElement.addEventListener('pointerup', e => {
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ptr, camera);
-  const hit = ray.intersectObjects(modelGroup.children, false).find(h => h.object.visible);
+  // čáry a body (3D DXF) se zasahují v toleranci podle vzdálenosti kamery
+  const tol = camera.position.distanceTo(controls.target) * 0.012;
+  ray.params.Line.threshold = tol; ray.params.Points.threshold = tol;
+  const hit = ray.intersectObjects(modelGroup.children, false).filter(h => h.object.visible).sort((a, b) => (a.object.isPoints ? -1 : 0) - (b.object.isPoints ? -1 : 0) || a.distance - b.distance)[0];
   if (measuring) { if (hit) measurePoint(hit, e); return; }
   if (placing) { if (hit) eqPlace(hit); return; }
   if (!hit) { clearSel(); $('props').innerHTML = '<div class="hint">Klikni na prvek v modelu nebo ve stromu.</div>'; return; }
@@ -566,6 +718,19 @@ function clearMeasure() { measGroup.traverse(o => { if (o.geometry) o.geometry.d
 function snap(hit, ev) {
   // přichycení k vrcholu zasaženého trojúhelníku, pokud je na obrazovce blízko
   const p = hit.point.clone();
+  if (hit.object.isPoints) return new THREE.Vector3().fromBufferAttribute(hit.object.geometry.attributes.position, hit.index).applyMatrix4(hit.object.matrixWorld);
+  if (hit.object.isLine && hit.index != null) {
+    // u čar přichytit ke koncovému bodu úsečky, když je blízko
+    const pos = hit.object.geometry.attributes.position, r = renderer.domElement.getBoundingClientRect();
+    let best = null, bd = 18;
+    for (const i of [hit.index, hit.index + 1]) {
+      if (i >= pos.count) continue;
+      const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(hit.object.matrixWorld), sc = v.clone().project(camera);
+      const d = Math.hypot((sc.x + 1) / 2 * r.width - (ev.clientX - r.left), (1 - sc.y) / 2 * r.height - (ev.clientY - r.top));
+      if (d < bd) { bd = d; best = v; }
+    }
+    return best || p;
+  }
   if (!hit.face) return p;
   const pos = hit.object.geometry.attributes.position, r = renderer.domElement.getBoundingClientRect();
   let best = null, bd = 14;
