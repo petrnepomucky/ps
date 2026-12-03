@@ -1760,13 +1760,16 @@ function mpOpen(item, f) {
         res.onclick = e => {
           const d = e.target.closest('[data-i]'); if (!d) return;
           const x = R[+d.dataset.i]; MP.item = { cislo: x.r['Číslo majetku'] || '', nazev: x.r['Název'] || '' };
-          res.querySelectorAll('.on').forEach(q => q.classList.remove('on')); d.classList.add('on');
+          // vybráno: do pole se propíše položka a nabídka se zavře
+          $('#mpQ').value = MP.item.cislo + ' – ' + MP.item.nazev; res.hidden = true;
           const z = DB.Z.find(q => q.kind === 'm' && q.r.Cislo_Majetku === MP.item.cislo);
           if (z) $('#mpErr').textContent = 'Pozor: tato položka už je umístěná (' + (z.f.r.Cislo_Patra || z.f.name) + ') – uložením se přesune.';
           else $('#mpErr').textContent = '';
         };
       };
-      $('#mpQ').oninput = run; run(); $('#mpQ').focus();
+      $('#mpQ').oninput = () => { MP.item = null; $('#mpErr').textContent = ''; res.hidden = false; run(); };
+      $('#mpQ').onfocus = () => { if (MP.item) $('#mpQ').select(); };
+      run(); $('#mpQ').focus();
     }).catch(e => { if (MP === tk) $('#mpRes').innerHTML = '<div style="cursor:default;color:#c0392b">' + esc(e.message) + '</div>'; });
   }
 }
