@@ -776,7 +776,7 @@ function viewF(f) {
     '<label><input type="checkbox" checked data-flt="v"><i></i> Vybavení (' + f.zar.filter(z => z.kind === 'v').length + ')</label>' +
     '<label><input type="checkbox" checked data-flt="h"><i class="h"></i> Hasicí přístroje (' + f.zar.filter(z => z.kind === 'h').length + ')</label>' +
     (canRd('majetek') ? '<label><input type="checkbox" checked data-flt="m"><i class="m"></i> Majetek (' + f.zar.filter(z => z.kind === 'm').length + ')</label>' : '') + '</div><ul id="zarList">' +
-    (f.zar.length ? f.zar.map(z => '<li data-z="' + z.i + '" data-kind="' + z.kind + '"><i class="' + (z.pos ? (z.kind === 'h' ? 'h' : z.kind === 'm' ? 'm' : '') : 'no') + '"' + (z.pos && z.color ? ' style="background:' + z.color + '"' : '') + '></i><div><span class="sy">' + esc(symOf(z)) + '</span>' + esc(z.name) + '<small>' + esc(z.kind === 'm' ? 'č. ' + z.r.Cislo_Majetku : [z.r.Kategorie || z.r.Druh, z.r.Umisteni].filter(Boolean).join(' · ')) + (z.pos ? '' : ' · bez pozice') + '</small></div></li>').join('') : '<li style="cursor:default;color:var(--muted)">Žádné zařízení</li>') +
+    (f.zar.length ? f.zar.map(z => '<li data-z="' + z.i + '" data-kind="' + z.kind + '"><i class="' + (z.pos ? (z.kind === 'h' ? 'h' : z.kind === 'm' ? 'm' : '') : 'no') + '"' + (z.pos && z.color ? ' style="background:' + z.color + '"' : '') + '></i><div><span class="sy">' + esc(symOf(z)) + '</span>' + esc(z.name) + '<small>' + esc(z.kind === 'm' ? ['č. ' + z.r.Cislo_Majetku, z.r.Kategorie].filter(Boolean).join(' · ') : [z.r.Kategorie || z.r.Druh, z.r.Umisteni].filter(Boolean).join(' · ')) + (z.pos ? '' : ' · bez pozice') + '</small></div></li>').join('') : '<li style="cursor:default;color:var(--muted)">Žádné zařízení</li>') +
     '</ul><div class="links">' + Object.keys(EV).filter(k => k !== 'e' && canEd(SECOF[EV[k].tab])).map(k => '<button class="btn" data-add="' + k + '">+ ' + { z: 'Zařízení', v: 'Vybavení', h: 'Hasičák' }[k] + '</button>').join('') +
     (canEd('majetek') ? '<button class="btn" data-addm>+ Majetek</button>' : '') + '</div></div></div>';
   if (plan) h += '<div class="links" style="border:0;padding:10px 0"><a class="btn" target="_blank" rel="noopener" href="' + openUrl(plan) + '">Otevřít plán na Disku</a></div>';
@@ -803,7 +803,7 @@ function viewF(f) {
       .map(a => a.filter(Boolean).join(' · ')).filter(Boolean);
     let pop = pv.querySelector('.pop');
     if (!pop) { pop = document.createElement('div'); pv.appendChild(pop); pop.addEventListener('pointerdown', e => e.stopPropagation()); }
-    if (z.kind === 'm') det.splice(0, det.length, 'Majetek č. ' + r.Cislo_Majetku, ...(r.Umistil ? ['umístil ' + r.Umistil + (r.Umisteno ? ', ' + r.Umisteno : '')] : []));
+    if (z.kind === 'm') det.splice(0, det.length, 'Majetek č. ' + r.Cislo_Majetku + (r.Kategorie ? ' · ' + r.Kategorie : ''), ...(r.Umistil ? ['umístil ' + r.Umistil + (r.Umisteno ? ', ' + r.Umisteno : '')] : []));
     pop.className = 'pop on' + (z.kind === 'h' ? ' h' : '');
     pop.innerHTML = '<button class="x" aria-label="Zavřít">×</button><div class="pt">' + esc(z.name) + '</div>' + det.map(d => '<div>' + esc(d) + '</div>').join('') +
       ((r.Poznamky || r.Poznamka) ? '<div class="nt">' + esc(r.Poznamky || r.Poznamka) + '</div>' : '') +
@@ -945,9 +945,34 @@ const SYMS = [[/hydrant/, '🚒'], [/hlasi|eps\b|pozarni signal/, '🔔'], [/spr
   [/hasic|prenosn|co2|prask|penov/, '🧯'], [/zavor/, '🚧'], [/vrat|bran/, '🚪'], [/vytah/, '🛗'], [/kamer|cctv/, '📹'], [/zabezp|alarm|pzts|ezs/, '🚨'],
   [/rozvad|elektr|jistic/, '⚡'], [/nabij|wallbox|dobij/, '🔌'], [/fotovolt|fve|solar/, '☀️'], [/kotel|topen|vytap|horak/, '🔥'], [/klima|vzduchotech|ventil|chlaz/, '❄️'],
   [/vod|cerpad|kanaliz|odluc/, '💧'], [/osvetl|svitid|lamp/, '💡'], [/vah|vazen/, '⚖️'], [/kompres/, '🌀'], [/pocitac|server|\bit\b|tisk/, '💻'], [/lis\b|lisy|stroj/, '⚙️'], [/kontejner|nadob/, '🗑️']];
+/* Automatické zatřídění majetku podle názvu (a evidenční skupiny); první shoda vyhrává */
+const MAJKAT = [
+  [/zavor|turniket/, 'Závory'], [/vrat|bran[ay]?\b|branka|rolet|rychloběž|rychlobez/, 'Vrata a brány'],
+  [/hasic|hydrant|eps\b|pozar|sprinkl|klapk/, 'Požární technika'], [/vytah|plosin|zdvihac/, 'Výtahy a plošiny'],
+  [/kamer|cctv|zabezp|alarm|pzts|ezs|dochazk|pristupov|vratn/, 'Kamery a zabezpečení'],
+  [/rozvad|trafo|transform|elektr|kabel|jistic|ups\b|agregat|elektrocentr/, 'Elektro a rozvaděče'],
+  [/nabij|wallbox|dobij/, 'Nabíjení'], [/fotovolt|fve\b|solar/, 'Fotovoltaika'],
+  [/kotel|kotl|topen|vytap|horak|tepeln|bojler|ohrivac|radiator/, 'Topení a ohřev'],
+  [/klima|vzduchotech|vzt\b|ventil|chlaz|odsav|rekuper/, 'Klimatizace a VZT'],
+  [/cerpad|vod[ay]?\b|vodovod|kanaliz|odluc|nadrz|jimk|studn|myck/, 'Voda a kanalizace'],
+  [/osvetl|svitid|lamp|reflektor|stoziar|stozar/, 'Osvětlení'], [/vah[ay]\b|vazen|mostni vah/, 'Váhy'],
+  [/kompres/, 'Kompresory'], [/lis\b|lisy|drtic|stepk|stroj|soustruh|frez|vrtack|pila\b|bruska|svarec/, 'Stroje a lisy'],
+  [/kontejner|nadob|popelnic|vanov|korb/, 'Kontejnery a nádoby'],
+  [/automobil|vozidl|nakladn|traktor|vysokozdviz|vzv\b|nakladac|privez|sklapec|cistic.*vuz|zametac|auto\b/, 'Vozidla a mechanizace'],
+  [/pocitac|notebook|server|monitor|tiskarn|kopirk|switch|router|telefon|tablet|\bpc\b|swc|software|licenc|it\b/, 'IT a kancelářská technika'],
+  [/stul|stol|zidl|kres|skrin|regal|nabytek|lavic|sedack|kuchyn|lednic|mikrovl/, 'Nábytek a vybavení'],
+  [/naradi|aku |vrtac|kladiv|zebrik|lesen/, 'Nářadí'],
+  [/budov|stavb|objekt|hala|plot|oploc|komunikac|zpevnen|parkovis|prist[re]esek|kontejner.*bun|bunk|garaz/, 'Stavby a objekty']
+];
+function majKat(r) {
+  const t = fold([r['Název'], r['Evidenční skupina']].filter(Boolean).join(' '));
+  for (const x of MAJKAT) if (x[0].test(t)) return x[1];
+  return 'Ostatní';
+}
+const KATSYM = { 'Závory': '🚧', 'Vrata a brány': '🚪', 'Požární technika': '🧯', 'Výtahy a plošiny': '🛗', 'Kamery a zabezpečení': '📹', 'Elektro a rozvaděče': '⚡', 'Nabíjení': '🔌', 'Fotovoltaika': '☀️', 'Topení a ohřev': '🔥', 'Klimatizace a VZT': '❄️', 'Voda a kanalizace': '💧', 'Osvětlení': '💡', 'Váhy': '⚖️', 'Kompresory': '🌀', 'Stroje a lisy': '⚙️', 'Kontejnery a nádoby': '🗑️', 'Vozidla a mechanizace': '🚜', 'IT a kancelářská technika': '💻', 'Nábytek a vybavení': '🪑', 'Nářadí': '🔧', 'Stavby a objekty': '🏢' };
 function symOf(z) {
   if (!z) return '';
-  if (z.kind === 'm') return '📦';
+  if (z.kind === 'm') return KATSYM[z.r.Kategorie] || '📦';
   const r = z.r, t = fold([r.Podkategorie, r.Kategorie, r.Druh].filter(Boolean).join(' '));
   for (const x of SYMS) if (x[0].test(t)) return x[1];
   if (z.kind === 'h') return '🧯';
@@ -1557,7 +1582,7 @@ async function viewAdmin() {
 /* ====== Revize Helios, Majetek ====== */
 const LST = {
   helios: { t: 'Revize Helios', ic: '📋', cols: [['Plán revize (název)', 'Revize'], ['Areál ulice', 'Areál'], ['Objekt', 'Objekt'], ['Název zařízení', 'Zařízení'], ['Datum realizace', 'Datum realizace'], ['Poslední prohlídka', 'Poslední prohlídka'], ['Zodpovídá', 'Zodpovídá']], flt: 'Areál ulice' },
-  majetek: { t: 'Majetek', ic: '📦', cols: [['Číslo majetku', 'Číslo'], ['Název', 'Název'], ['Útvar', 'Útvar'], ['Místnost', 'Místnost'], ['Zodp. osoba', 'Zodp. osoba'], ['Dat.zařazení', 'Zařazeno'], ['Pořizovací cena', 'Pořizovací cena'], ['Zůstatková cena_ČR', 'Zůstatková cena']] }
+  majetek: { t: 'Majetek', ic: '📦', cols: [['Číslo majetku', 'Číslo'], ['Název', 'Název'], ['Kategorie (auto)', 'Kategorie'], ['Útvar', 'Útvar'], ['Místnost', 'Místnost'], ['Zodp. osoba', 'Zodp. osoba'], ['Dat.zařazení', 'Zařazeno'], ['Pořizovací cena', 'Pořizovací cena'], ['Zůstatková cena_ČR', 'Zůstatková cena']] }
 };
 let LD = null;   // data otevřeného seznamu (jen v paměti, neukládají se do prohlížeče)
 
@@ -1693,7 +1718,8 @@ function majParse(d) {
   const st = d.head.indexOf('Stav majetku'), vy = d.head.indexOf('Datum vyřazení');
   return d.data.filter(a => (st < 0 || fold(a[st]) === 'aktivni') && (vy < 0 || !String(a[vy] || '').trim())).map(a => {
     const r = {}; d.head.forEach((h, i) => { if (a[i]) r[h] = a[i]; });
-    return { r, s: fold(a.join(' ')), y: +((r['Dat.zařazení'] || '').match(/\d{4}/) || [0])[0] };
+    r['Kategorie (auto)'] = majKat(r);
+    return { r, s: fold(a.join(' ') + ' ' + r['Kategorie (auto)']), y: +((r['Dat.zařazení'] || '').match(/\d{4}/) || [0])[0] };
   });
 }
 async function viewMajetek() {
@@ -1718,7 +1744,7 @@ async function viewMajetek() {
   const inp = (k, t, id) => '<input type="search" data-mi="' + esc(k) + '" placeholder="' + esc(t) + '" aria-label="' + esc(t) + '" list="' + id + '"><datalist id="' + id + '">' + vals(k).map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>';
   $('#view').innerHTML = '<h2>Majetek</h2><p class="sub" id="lsN"></p><form class="evbar" id="mF"><input type="search" id="lsQ" placeholder="Hledat číslo, název… (-slovo vyloučí)" aria-label="Hledat majetek">' +
     inp('Místnost', 'Místnost', 'mlM') + inp('Zodp. osoba', 'Zodpovědná osoba', 'mlO') +
-    sel('Útvar', 'Všechny útvary') + sel('Evidenční skupina', 'Všechny skupiny') + sel('Druh majetku', 'Všechny druhy') +
+    sel('Kategorie (auto)', 'Všechny kategorie') + sel('Útvar', 'Všechny útvary') + sel('Evidenční skupina', 'Všechny skupiny') + sel('Druh majetku', 'Všechny druhy') +
     '<input type="number" id="mY1" placeholder="Zařazeno od roku" aria-label="Zařazeno od roku"><input type="number" id="mY2" placeholder="do roku" aria-label="Zařazeno do roku">' +
     '<button type="reset" class="btn">Zrušit filtry</button></form><div class="tbw" id="lsT"></div><p><button class="btn" id="mMore" hidden>Zobrazit další</button></p>';
   let R = [], n = 100;
@@ -1809,9 +1835,11 @@ function mpOpen(item, f) {
     '<label>Střediska<div class="msel" id="mpS"><button type="button">Všechna střediska</button><div class="pn" hidden><input type="search" placeholder="Hledat středisko…"><div class="ls"></div><div class="ft"><button type="button" class="btn" data-a="none">Všechna</button><button type="button" class="btn" data-a="prov">Podle provozovny</button><button type="button" class="btn green" data-a="ok">Hotovo</button></div></div></div></label><label>Majetek * <input type="search" id="mpQ" placeholder="Hledej číslo nebo název, -slovo vyloučí…"></label>' +
     '<label class="w" style="margin-top:-8px"><div class="mpres" id="mpRes"><div style="cursor:default;color:var(--muted)">Načítám seznam majetku…</div></div></label>') +
     '<label>Provozovna *<select id="mpP">' + opts(DB.P.filter(x => x.id !== '__bez').map(x => [x.id, x.name]), p ? p.id : '', '– vyber –') + '</select></label><label>Podlaží *<select id="mpL"></select></label>' +
+    '<label class="w">Kategorie<input id="mpKat" list="mpKatL" placeholder="Doplní se automaticky podle názvu" value="' + esc(cur ? cur.r.Kategorie || '' : '') + '"><datalist id="mpKatL">' + Object.keys(KATSYM).concat(['Ostatní']).map(k => '<option value="' + esc(k) + '">').join('') + '</datalist></label>' +
     '<label class="w">Poznámka<textarea id="mpNote" rows="2" placeholder="Vlastní poznámka k umístění…">' + esc(cur ? cur.r.Poznamka || '' : '') + '</textarea></label>' +
     '<div class="w lab">Barva špendlíku' + swHtml('mpSw', MP.color) + '</div><div class="w" id="mpInfo"></div>';
   swBind('mpSw', c => { MP.color = c; mpPin(); });
+  $('#mpKat').oninput = () => mpPin();
   const fillL = () => {
     const P = DB.pMap[norm($('#mpP').value)], o = (v, n) => '<option value="' + esc(v) + '"' + (MP.f && v === MP.f.id ? ' selected' : '') + '>' + esc(n) + '</option>';
     $('#mpL').innerHTML = '<option value="">– vyber –</option>' + (P ? P.budovy.map(b => '<optgroup label="' + esc(b.name) + '">' + b.patra.map(x => o(x.id, (x.r.Cislo_Patra || x.name) + (x.r.Popis_Patra ? ' – ' + x.r.Popis_Patra : ''))).join('') + '</optgroup>').join('') + P.patraBez.map(x => o(x.id, x.name)).join('') : '');
@@ -1827,7 +1855,7 @@ function mpOpen(item, f) {
     // u už vybrané položky dotáhnout ostatní údaje z majetku
     const tk = MP;
     $('#mpInfo').innerHTML = '<p class="sub">Načítám údaje o majetku…</p>';
-    majLoad().then(L => { if (MP !== tk) return; const x = L.find(q => q.r['Číslo majetku'] === item.cislo); mpInfo(x ? x.r : null, !x); })
+    majLoad().then(L => { if (MP !== tk) return; const x = L.find(q => q.r['Číslo majetku'] === item.cislo); mpInfo(x ? x.r : null, !x); if (x && !$('#mpKat').value) { $('#mpKat').value = x.r['Kategorie (auto)']; mpPin(); } })
       .catch(() => { if (MP === tk) $('#mpInfo').innerHTML = ''; });
   }
   if (!item) {
@@ -1864,6 +1892,7 @@ function mpOpen(item, f) {
         res.onclick = e => {
           const d = e.target.closest('[data-i]'); if (!d) return;
           const x = R[+d.dataset.i]; MP.item = { cislo: x.r['Číslo majetku'] || '', nazev: x.r['Název'] || '' }; mpInfo(x.r);
+          $('#mpKat').value = x.r['Kategorie (auto)'] || ''; mpPin();
           // vybráno: do pole se propíše položka a nabídka se zavře
           $('#mpQ').value = MP.item.cislo + ' – ' + MP.item.nazev; res.hidden = true;
           const z = DB.Z.find(q => q.kind === 'm' && q.r.Cislo_Majetku === MP.item.cislo);
@@ -1910,7 +1939,7 @@ function mpPin() {
   const st = MP.viewer && MP.viewer.stage;
   if (st) {
     st.querySelectorAll('.pin.new').forEach(x => x.remove());
-    if (MP.pos) st.appendChild(newPin(MP.pos, MP.color || KINDCOL.m, '📦'));
+    if (MP.pos) st.appendChild(newPin(MP.pos, MP.color || KINDCOL.m, KATSYM[($('#mpKat') || {}).value] || '📦'));
   }
   $('#mpPos').textContent = !MP.viewer ? '' : MP.pos ? 'Místo označeno – kliknutím do plánu ho změníš.' : 'Klikni do plánu a označ místo.';
 }
@@ -1926,7 +1955,7 @@ $('#mpSave').onclick = async () => {
   if (!me.pos) return err('Klikni do plánu a označ místo.');
   me.busy = true; $('#mpSave').disabled = true; $('#mpSave').textContent = 'Ukládám…'; err('');
   try {
-    const d = await apiPost({ action: 'majPos', cislo: me.item.cislo, nazev: me.item.nazev, patro: me.f.id, pos: me.pos.x.toFixed(6) + ', ' + me.pos.y.toFixed(6), poznamka: $('#mpNote').value.trim(), barva: me.color });
+    const d = await apiPost({ action: 'majPos', cislo: me.item.cislo, nazev: me.item.nazev, patro: me.f.id, pos: me.pos.x.toFixed(6) + ', ' + me.pos.y.toFixed(6), poznamka: $('#mpNote').value.trim(), barva: me.color, kategorie: $('#mpKat').value.trim() });
     majPut(me.item.cislo, d.row);
     me.busy = false; mpClose(); refreshLocal(); setStatus('Majetek umístěn ✓');
   } catch (e) { err(e.message); }
