@@ -431,7 +431,7 @@ async function openDxf(file) {
       if (o.segs.length) { const geo = new THREE.BufferGeometry().setFromPoints(o.segs); add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: c })), 'Vrstva ' + name + ' – čáry', 'Čáry', geo); nSeg += o.segs.length / 2; }
       // body = unikátní vrcholy, aby šlo měřit mezi změřenými body
       const uniq = new Map(); o.pts.forEach(p => uniq.set(p.toArray().map(n => n.toFixed(4)).join(), p));
-      if (uniq.size) { const geo = new THREE.BufferGeometry().setFromPoints([...uniq.values()]); add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf27d00, size: 7, sizeAttenuation: false })), 'Vrstva ' + name + ' – body', 'Body', geo); nPt += uniq.size; }
+      if (uniq.size) { const geo = new THREE.BufferGeometry().setFromPoints([...uniq.values()]); add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf27d00, size: uniq.size > 300 ? 3 : 7, sizeAttenuation: false })), 'Vrstva ' + name + ' – body', 'Body', geo); nPt += uniq.size; }
     }
     childrenOf.set(0, tree); tree.children.forEach(c => childrenOf.set(c.expressID, c));
     $('tree').innerHTML = `<ul><li><div class="node" data-id="0"><span class="tw">▾</span><span class="nm">${esc(file.name)}</span> <span class="ty">DXF 3D</span></div><ul>` +
