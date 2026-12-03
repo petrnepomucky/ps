@@ -1616,6 +1616,14 @@ function heliosOpen(r) {
   };
 }
 let MAJ = null;   // majetek se stáhne jednou a drží se jen v paměti
+/** Ze seznamu majetku nechá jen aktivní položky (Stav majetku = Aktivní a bez data vyřazení). */
+function majParse(d) {
+  const st = d.head.indexOf('Stav majetku'), vy = d.head.indexOf('Datum vyřazení');
+  return d.data.filter(a => (st < 0 || fold(a[st]) === 'aktivni') && (vy < 0 || !String(a[vy] || '').trim())).map(a => {
+    const r = {}; d.head.forEach((h, i) => { if (a[i]) r[h] = a[i]; });
+    return { r, s: fold(a.join(' ')), y: +((r['Dat.zařazení'] || '').match(/\d{4}/) || [0])[0] };
+  });
+}
 async function viewMajetek() {
   const here = '#l/majetek', L = LST.majetek;
   if (!MAJ) {
@@ -1625,10 +1633,7 @@ async function viewMajetek() {
       const d = await apiPost({ action: 'list', table: 'majetek' });
       if (tk !== TOKEN) return;
       if (!d.head || !d.data) throw new Error('Apps Script je ve starší verzi – nasaď novou verzi skriptu.');
-      MAJ = d.data.map(a => {
-        const r = {}; d.head.forEach((h, i) => { if (a[i]) r[h] = a[i]; });
-        return { r, s: fold(a.join(' ')), y: +((r['Dat.zařazení'] || '').match(/\d{4}/) || [0])[0] };
-      });
+      MAJ = majParse(d);
     } catch (e) {
       if (location.hash === here) $('#view').innerHTML = '<div class="empty"><b>Majetek se nepodařilo načíst.</b><br>' + esc(e.message) + '<br><br><button class="btn" onclick="route()">Zkusit znovu</button></div>';
       return;
@@ -1646,7 +1651,7 @@ async function viewMajetek() {
     '<button type="reset" class="btn">Zrušit filtry</button></form><div class="tbw" id="lsT"></div><p><button class="btn" id="mMore" hidden>Zobrazit další</button></p>';
   let R = [], n = 100;
   const draw = () => {
-    $('#lsN').textContent = R.length.toLocaleString('cs-CZ') + ' z ' + MAJ.length.toLocaleString('cs-CZ') + ' položek';
+    $('#lsN').textContent = R.length.toLocaleString('cs-CZ') + ' z ' + MAJ.length.toLocaleString('cs-CZ') + ' aktivních položek';
     $('#lsT').innerHTML = R.length ? '<table class="tb"><tr>' + L.cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr>' + R.slice(0, n).map((x, i) => '<tr data-r="' + i + '">' + L.cols.map(c => '<td>' + esc(x.r[c[0]] || '') + '</td>').join('') + '</tr>').join('') + '</table>' : '<div class="empty">Nic neodpovídá filtrům.</div>';
     $('#mMore').hidden = R.length <= n;
   };
@@ -1718,10 +1723,7 @@ async function majLoad() {
   if (MAJ) return MAJ;
   const d = await apiPost({ action: 'list', table: 'majetek' });
   if (!d.head || !d.data) throw new Error('Apps Script je ve starší verzi – nasaď novou verzi skriptu.');
-  MAJ = d.data.map(a => {
-    const r = {}; d.head.forEach((h, i) => { if (a[i]) r[h] = a[i]; });
-    return { r, s: fold(a.join(' ')), y: +((r['Dat.zařazení'] || '').match(/\d{4}/) || [0])[0] };
-  });
+  MAJ = majParse(d);
   return MAJ;
 }
 function mpOpen(item, f) {
