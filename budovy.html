@@ -437,6 +437,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s == null ? '' : s).normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 const fold = s => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
+/** Hledaná slova; slovo s mínusem na začátku (-hala) se ve výsledku NESMÍ vyskytovat. */
+const terms = q => fold(q).split(/\s+/).filter(w => w && w !== '-').map(w => w[0] === '-' ? { t: w.slice(1), neg: true } : { t: w });
+const has = (s, w) => w.every(x => (s.indexOf(x.t) >= 0) !== !!x.neg);
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 
@@ -805,8 +808,8 @@ function viewF(f) {
 }
 function viewSearch(q) {
   $('#crumbs').innerHTML = '';
-  const t = fold(q).split(/\s+/).filter(Boolean);
-  const hit = s => { const f = fold(s); return t.every(w => f.indexOf(w) >= 0); };
+  const t = terms(q);
+  const hit = s => { const f = fold(s); return has(f, t); };
   const out = [];
   DB.P.forEach(p => { if (p.id !== '__bez' && hit([p.name, p.r.Zkratka, p.r.Ulice].join(' '))) out.push(['p', p, 'Provozovna', p.r.Ulice, p.r.Fotografie_Arealu]); });
   DB.B.forEach(b => { if (hit([b.id, b.name, b.r.Zkratka_Budovy, b.r.Spravce_Budovy].join(' '))) out.push(['b', b, 'Budova', b.p.name, b.r.Fotografie_Budovy]); });
@@ -942,13 +945,13 @@ function viewE(t) {
     '<select id="evK" aria-label="Kategorie">' + opts(kats.map(k => [k, k]), evS.kat, 'Všechny kategorie') + '</select>' +
     '<label class="btn"><input type="checkbox" id="evNp"' + (evS.np ? ' checked' : '') + '> Jen bez místa</label>' + (canEd(SECOF[E.tab]) ? '<button class="btn green" id="evAdd">+ Přidat</button>' : '') + '</div><div class="tbw" id="evT"></div>';
   const draw = () => {
-    const w = fold(evS.q).split(/\s+/).filter(Boolean);
+    const w = terms(evS.q);
     const L = all.filter(z => {
       if (evS.p && !(z.p && z.p.id === evS.p)) return false;
       if (evS.kat && z.r.Kategorie !== evS.kat) return false;
       if (t !== 'e' && evS.np && z.pos) return false;
       const s = fold(Object.values(z.r).join(' '));
-      return w.every(x => s.indexOf(x) >= 0);
+      return has(s, w);
     });
     $('#evN').textContent = L.length + ' z ' + all.length + ' záznamů';
     if (t === 'e') {
@@ -1515,8 +1518,8 @@ async function viewL(t) {
   if (t === 'helios') return viewHelios(L);
   $('#view').innerHTML = '<h2>' + L.t + '</h2><p class="sub" id="lsN"></p><div class="evbar"><input type="search" id="lsQ" placeholder="Hledat…" aria-label="Hledat"><select id="lsF" aria-label="' + esc(L.flt) + '">' + opts(uniq(d.rows.map(r => r[L.flt])).map(x => [x, x]), '', 'Všechny adresy') + '</select></div><div class="tbw" id="lsT"></div>';
   const draw = () => {
-    const w = fold($('#lsQ').value).split(/\s+/).filter(Boolean), f = $('#lsF').value;
-    const R = LD.rows.filter(r => (!f || r[L.flt] === f) && (s => w.every(x => s.indexOf(x) >= 0))(fold(Object.values(r).join(' '))));
+    const w = terms($('#lsQ').value), f = $('#lsF').value;
+    const R = LD.rows.filter(r => (!f || r[L.flt] === f) && (s => has(s, w))(fold(Object.values(r).join(' '))));
     $('#lsN').textContent = R.length + ' z ' + LD.rows.length + ' záznamů';
     const max = 300;
     $('#lsT').innerHTML = R.length ? '<table class="tb"><tr>' + L.cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr>' + R.slice(0, max).map(r => '<tr data-r="' + r._row + '">' + L.cols.map(c => '<td>' + esc(r[c[0]] || '') + '</td>').join('') + '</tr>').join('') + '</table>' : '<div class="empty">Žádné záznamy.</div>';
@@ -1565,12 +1568,12 @@ function viewHelios(L) {
     $('#hMore').hidden = R.length <= n;
   };
   const run = () => {
-    const w = fold($('#lsQ').value).split(/\s+/).filter(Boolean);
+    const w = terms($('#lsQ').value);
     const S = [...document.querySelectorAll('[data-hf]')].filter(e => e.value).map(e => [F[e.dataset.hf], e.value]);
     const dk = $('#hDk').value, d1 = dIn($('#hD1').value), d2 = dIn($('#hD2').value), dn = $('#hDn').value, rep = $('#hRep').value, lnk = $('#hLnk').value;
     let lim = 0; if (+dn) { const t = new Date(Date.now() - dn * 864e5); lim = t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate(); }
     R = H.filter(x => { const r = x.r, dv = hDate(r[dk]);
-      return w.every(q => x.s.indexOf(q) >= 0) && S.every(s => r[s[0]] === s[1]) &&
+      return has(x.s, w) && S.every(s => r[s[0]] === s[1]) &&
         (!d1 || (dv && dv >= d1)) && (!d2 || (dv && dv <= d2)) &&
         (dn !== 'none' || !dv) && (!lim || (dv && dv < lim)) &&
         (!rep || (rep === 'yes') === !!hFiles(r).length) && (!lnk || (lnk === 'yes') === !!hUrl(r)); });
@@ -1656,7 +1659,7 @@ async function viewMajetek() {
   const vals = k => [...new Set(MAJ.map(x => x.r[k]).filter(Boolean))].sort(num);
   const sel = (k, t) => '<select data-mf="' + esc(k) + '" aria-label="' + esc(t) + '">' + opts(vals(k).map(x => [x, x]), '', t) + '</select>';
   const inp = (k, t, id) => '<input type="search" data-mi="' + esc(k) + '" placeholder="' + esc(t) + '" aria-label="' + esc(t) + '" list="' + id + '"><datalist id="' + id + '">' + vals(k).map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>';
-  $('#view').innerHTML = '<h2>Majetek</h2><p class="sub" id="lsN"></p><form class="evbar" id="mF"><input type="search" id="lsQ" placeholder="Hledat číslo, název, cokoli…" aria-label="Hledat majetek">' +
+  $('#view').innerHTML = '<h2>Majetek</h2><p class="sub" id="lsN"></p><form class="evbar" id="mF"><input type="search" id="lsQ" placeholder="Hledat číslo, název… (-slovo vyloučí)" aria-label="Hledat majetek">' +
     inp('Místnost', 'Místnost', 'mlM') + inp('Zodp. osoba', 'Zodpovědná osoba', 'mlO') +
     sel('Útvar', 'Všechny útvary') + sel('Evidenční skupina', 'Všechny skupiny') + sel('Druh majetku', 'Všechny druhy') +
     '<input type="number" id="mY1" placeholder="Zařazeno od roku" aria-label="Zařazeno od roku"><input type="number" id="mY2" placeholder="do roku" aria-label="Zařazeno do roku">' +
@@ -1668,11 +1671,11 @@ async function viewMajetek() {
     $('#mMore').hidden = R.length <= n;
   };
   const run = () => {
-    const w = fold($('#lsQ').value).split(/\s+/).filter(Boolean);
+    const w = terms($('#lsQ').value);
     const S = [...document.querySelectorAll('[data-mf]')].filter(e => e.value).map(e => [e.dataset.mf, e.value]);
     const I = [...document.querySelectorAll('[data-mi]')].filter(e => e.value.trim()).map(e => [e.dataset.mi, fold(e.value)]);
     const a = +$('#mY1').value || 0, b = +$('#mY2').value || 0;
-    R = MAJ.filter(x => w.every(q => x.s.indexOf(q) >= 0) && S.every(s => x.r[s[0]] === s[1]) && I.every(s => fold(x.r[s[0]] || '').indexOf(s[1]) >= 0) && (!a || x.y >= a) && (!b || (x.y && x.y <= b)));
+    R = MAJ.filter(x => has(x.s, w) && S.every(s => x.r[s[0]] === s[1]) && I.every(s => fold(x.r[s[0]] || '').indexOf(s[1]) >= 0) && (!a || x.y >= a) && (!b || (x.y && x.y <= b)));
     n = 100; draw();
   };
   let tm;
@@ -1746,7 +1749,7 @@ function mpOpen(item, f) {
   $('#mpT').textContent = item ? (cur ? 'Přesunout: ' : 'Umístit: ') + (item.nazev || item.cislo) : 'Umístit majetek do plánu';
   const p = f ? f.p : null;
   $('#mpFl').innerHTML = (item ? '<label class="w">Majetek<input value="' + esc(item.cislo + ' – ' + item.nazev) + '" disabled></label>' :
-    '<label>Střediska<div class="msel" id="mpS"><button type="button">Všechna střediska</button><div class="pn" hidden><input type="search" placeholder="Hledat středisko…"><div class="ls"></div><div class="ft"><button type="button" class="btn" data-a="none">Všechna</button><button type="button" class="btn" data-a="prov">Podle provozovny</button><button type="button" class="btn green" data-a="ok">Hotovo</button></div></div></div></label><label>Majetek * <input type="search" id="mpQ" placeholder="Hledej číslo nebo název majetku…"></label>' +
+    '<label>Střediska<div class="msel" id="mpS"><button type="button">Všechna střediska</button><div class="pn" hidden><input type="search" placeholder="Hledat středisko…"><div class="ls"></div><div class="ft"><button type="button" class="btn" data-a="none">Všechna</button><button type="button" class="btn" data-a="prov">Podle provozovny</button><button type="button" class="btn green" data-a="ok">Hotovo</button></div></div></div></label><label>Majetek * <input type="search" id="mpQ" placeholder="Hledej číslo nebo název, -slovo vyloučí…"></label>' +
     '<label class="w" style="margin-top:-8px"><div class="mpres" id="mpRes"><div style="cursor:default;color:var(--muted)">Načítám seznam majetku…</div></div></label>') +
     '<label>Provozovna *<select id="mpP">' + opts(DB.P.filter(x => x.id !== '__bez').map(x => [x.id, x.name]), p ? p.id : '', '– vyber –') + '</select></label><label>Podlaží *<select id="mpL"></select></label>';
   const fillL = () => {
@@ -1787,8 +1790,8 @@ function mpOpen(item, f) {
       };
       document.addEventListener('pointerdown', e => { if (!pn.hidden && !S.contains(e.target)) pn.hidden = true; });
       const run = () => {
-        const w = fold($('#mpQ').value).split(/\s+/).filter(Boolean), st = MP.str.size;
-        const R = w.length || st ? L.filter(x => (!st || MP.str.has(x.r['Útvar'])) && w.every(q => x.s.indexOf(q) >= 0)).slice(0, 100) : [];
+        const w = terms($('#mpQ').value), st = MP.str.size;
+        const R = w.length || st ? L.filter(x => (!st || MP.str.has(x.r['Útvar'])) && has(x.s, w)).slice(0, 100) : [];
         res.innerHTML = R.length ? R.map((x, i) => '<div data-i="' + i + '"' + (MP.item && MP.item.cislo === x.r['Číslo majetku'] ? ' class="on"' : '') + '><b>' + esc(x.r['Číslo majetku'] || '') + '</b> ' + esc(x.r['Název'] || '') + '<small>' + esc([x.r['Útvar'], x.r['Místnost'], x.r['Zodp. osoba']].filter(Boolean).join(' · ')) + '</small></div>').join('') :
           '<div style="cursor:default;color:var(--muted)">' + (w.length || st ? 'Nic nenalezeno.' : 'Vyber středisko nebo začni psát číslo nebo název (' + L.length.toLocaleString('cs-CZ') + ' položek).') + '</div>';
         res.onclick = e => {
