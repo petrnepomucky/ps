@@ -1734,14 +1734,15 @@ function mpOpen(item, f) {
   $('#mpT').textContent = item ? (cur ? 'Přesunout: ' : 'Umístit: ') + (item.nazev || item.cislo) : 'Umístit majetek do plánu';
   const p = f ? f.p : null;
   $('#mpFl').innerHTML = (item ? '<label class="w">Majetek<input value="' + esc(item.cislo + ' – ' + item.nazev) + '" disabled></label>' :
-    '<label class="w">Majetek * <input type="search" id="mpQ" placeholder="Hledej číslo nebo název majetku…"><div class="mpres" id="mpRes"><div style="cursor:default;color:var(--muted)">Načítám seznam majetku…</div></div></label>') +
+    '<label>Středisko<select id="mpS"><option value="">Všechna střediska</option></select></label><label>Majetek * <input type="search" id="mpQ" placeholder="Hledej číslo nebo název majetku…"></label>' +
+    '<label class="w" style="margin-top:-8px"><div class="mpres" id="mpRes"><div style="cursor:default;color:var(--muted)">Načítám seznam majetku…</div></div></label>') +
     '<label>Provozovna *<select id="mpP">' + opts(DB.P.filter(x => x.id !== '__bez').map(x => [x.id, x.name]), p ? p.id : '', '– vyber –') + '</select></label><label>Podlaží *<select id="mpL"></select></label>';
   const fillL = () => {
     const P = DB.pMap[norm($('#mpP').value)], o = (v, n) => '<option value="' + esc(v) + '"' + (MP.f && v === MP.f.id ? ' selected' : '') + '>' + esc(n) + '</option>';
     $('#mpL').innerHTML = '<option value="">– vyber –</option>' + (P ? P.budovy.map(b => '<optgroup label="' + esc(b.name) + '">' + b.patra.map(x => o(x.id, (x.r.Cislo_Patra || x.name) + (x.r.Popis_Patra ? ' – ' + x.r.Popis_Patra : ''))).join('') + '</optgroup>').join('') + P.patraBez.map(x => o(x.id, x.name)).join('') : '');
   };
   fillL();
-  $('#mpP').onchange = () => { MP.f = null; MP.pos = null; fillL(); mpPlan(); };
+  $('#mpP').onchange = () => { MP.f = null; MP.pos = null; fillL(); mpPlan(); mpStr(); };
   $('#mpL').onchange = () => { MP.f = DB.fMap[norm($('#mpL').value)] || null; MP.pos = MP.cur && MP.cur.f === MP.f ? MP.cur.pos : null; mpPlan(); };
   $('#mpDel').hidden = !cur; $('#mpDel').onclick = () => mpRemove(item, true);
   $('#mpErr').textContent = ''; $('#mpSave').disabled = false;
@@ -1752,11 +1753,16 @@ function mpOpen(item, f) {
     majLoad().then(L => {
       if (MP !== tk) return;
       const res = $('#mpRes');
+      // středisko = sloupec Útvar v majetku; předvyplní se podle střediska vybrané provozovny
+      const num = (a, b) => a.localeCompare(b, 'cs', { numeric: true });
+      $('#mpS').innerHTML = '<option value="">Všechna střediska</option>' + [...new Set(L.map(x => x.r['Útvar']).filter(Boolean))].sort(num).map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join('');
+      MP.strAuto = true;
+      $('#mpS').onchange = () => { MP.strAuto = false; openRes(); };
       const run = () => {
-        const w = fold($('#mpQ').value).split(/\s+/).filter(Boolean);
-        const R = w.length ? L.filter(x => w.every(q => x.s.indexOf(q) >= 0)).slice(0, 60) : [];
+        const w = fold($('#mpQ').value).split(/\s+/).filter(Boolean), st = $('#mpS').value;
+        const R = w.length || st ? L.filter(x => (!st || x.r['Útvar'] === st) && w.every(q => x.s.indexOf(q) >= 0)).slice(0, 100) : [];
         res.innerHTML = R.length ? R.map((x, i) => '<div data-i="' + i + '"' + (MP.item && MP.item.cislo === x.r['Číslo majetku'] ? ' class="on"' : '') + '><b>' + esc(x.r['Číslo majetku'] || '') + '</b> ' + esc(x.r['Název'] || '') + '<small>' + esc([x.r['Útvar'], x.r['Místnost'], x.r['Zodp. osoba']].filter(Boolean).join(' · ')) + '</small></div>').join('') :
-          '<div style="cursor:default;color:var(--muted)">' + (w.length ? 'Nic nenalezeno.' : 'Začni psát číslo nebo název (' + L.length.toLocaleString('cs-CZ') + ' položek).') + '</div>';
+          '<div style="cursor:default;color:var(--muted)">' + (w.length || st ? 'Nic nenalezeno.' : 'Vyber středisko nebo začni psát číslo nebo název (' + L.length.toLocaleString('cs-CZ') + ' položek).') + '</div>';
         res.onclick = e => {
           const d = e.target.closest('[data-i]'); if (!d) return;
           const x = R[+d.dataset.i]; MP.item = { cislo: x.r['Číslo majetku'] || '', nazev: x.r['Název'] || '' };
@@ -1767,12 +1773,15 @@ function mpOpen(item, f) {
           else $('#mpErr').textContent = '';
         };
       };
+      const openRes = () => { if (MP.item && !$('#mpQ').value.trim()) MP.item = null; if (!MP.item) { res.hidden = false; run(); } };
+      MP.strSet = () => { const P = DB.pMap[norm($('#mpP').value)], v = P && P.r['Středisko']; if (MP.strAuto && v && [...$('#mpS').options].some(o => o.value === v)) { $('#mpS').value = v; openRes(); } };
       $('#mpQ').oninput = () => { MP.item = null; $('#mpErr').textContent = ''; res.hidden = false; run(); };
       $('#mpQ').onfocus = () => { if (MP.item) $('#mpQ').select(); };
-      run(); $('#mpQ').focus();
+      run(); MP.strSet(); $('#mpQ').focus();
     }).catch(e => { if (MP === tk) $('#mpRes').innerHTML = '<div style="cursor:default;color:#c0392b">' + esc(e.message) + '</div>'; });
   }
 }
+function mpStr() { if (MP && MP.strSet) MP.strSet(); }
 function mpClose() { if (MP && MP.busy) return; $('#mpMo').hidden = true; $('#mpPl').innerHTML = ''; MP = null; }
 function mpPlan() {
   const me = MP, f = me.f, plan = f && fileOf(f.r.Plan_Podlazi_URL);
