@@ -119,6 +119,7 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .pin::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;background:#fff;border-radius:50%}
 .pin.h{background:var(--red)}
 .pin.e{background:#e0a800}
+.pin.m{background:#1a5eb8}
 .gmap{height:min(72vh,760px);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:#e8ece9}
 .gmap .leaflet-container{font:inherit}
 .fvm{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e0a800;border:2px solid #fff;box-shadow:0 2px 6px #0006}
@@ -138,6 +139,7 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .side label{font-size:12.5px;display:flex;align-items:center;gap:6px;cursor:pointer}
 .side label i{width:11px;height:11px;border-radius:50%;background:var(--o);display:inline-block}
 .side label i.h{background:var(--red)}
+.side label i.m{background:#1a5eb8}
 .side input{accent-color:var(--g)}
 .side ul{list-style:none;margin:0;padding:4px 0;overflow:auto;flex:1}
 .side li{padding:6px 12px;font-size:13px;cursor:pointer;display:flex;gap:8px;align-items:flex-start;border-left:3px solid transparent}
@@ -145,6 +147,14 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .side li.sel{background:var(--gl);border-left-color:var(--g)}
 .side li i{width:10px;height:10px;border-radius:50%;background:var(--o);flex:none;margin-top:5px}
 .side li i.h{background:var(--red)}
+.side li i.m{background:#1a5eb8}
+.pop .acts2{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.btn.del{color:#c0392b;border-color:#f0c9c4}
+.mpres{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.mpres div{padding:7px 10px;border-top:1px solid #eef1ef;cursor:pointer;font-size:13px}
+.mpres div:first-child{border-top:0}
+.mpres div:hover,.mpres div.on{background:#eef6f1}
+.mpres small{color:var(--muted);display:block}
 .side li i.no{background:#c9d1cc}
 .side li small{display:block;color:var(--muted);font-size:11.5px}
 /* lightbox */
@@ -348,6 +358,16 @@ input,select,textarea{font-size:16px!important}
   </div>
 </div>
 
+<div class="mo" id="mpMo" hidden>
+  <div class="md wide">
+    <button class="x" onclick="mpClose()" aria-label="Zavřít">×</button>
+    <h3 id="mpT">Umístit majetek do plánu</h3><div class="bar"></div>
+    <div class="fm"><div class="fl" id="mpFl"></div>
+      <div><div class="ph1"><span id="mpPos"></span></div><div id="mpPl"></div></div></div>
+    <div class="acts"><button type="button" class="btn del" id="mpDel" hidden style="margin-right:auto">Odebrat z plánu</button><span class="ferr" id="mpErr" role="alert"></span><button type="button" class="btn" onclick="mpClose()">Zrušit</button><button type="button" class="btn green" id="mpSave">Uložit</button></div>
+  </div>
+</div>
+
 <div class="mo" id="edMo" hidden>
   <div class="md wide">
     <button class="x" onclick="edClose()" aria-label="Zavřít">×</button>
@@ -356,7 +376,7 @@ input,select,textarea{font-size:16px!important}
       <div><div class="ph1"><span id="edPos"></span><button type="button" class="btn" id="edClr">Zrušit místo</button></div><div id="edPl"></div></div></div>
       <div class="phg" id="edPh"></div>
       <div id="edFiles" class="edf"></div>
-      <div class="acts"><span class="ferr" id="edErr" role="alert"></span><button type="button" class="btn" onclick="edClose()">Zrušit</button><button class="btn green" id="edSave">Uložit</button></div>
+      <div class="acts"><button type="button" class="btn del" id="edDel" hidden style="margin-right:auto">🗑 Smazat záznam</button><span class="ferr" id="edErr" role="alert"></span><button type="button" class="btn" onclick="edClose()">Zrušit</button><button class="btn green" id="edSave">Uložit</button></div>
     </form>
   </div>
 </div>
@@ -383,7 +403,8 @@ input,select,textarea{font-size:16px!important}
     <p>Přehled provozoven, budov a podlaží napojený na tabulku <b>Provozovny</b> a složky s fotkami na Google Disku (stejná data jako aplikace AppSheet).</p>
     <div class="facts">
       • Fotky areálů a budov, plány areálů a plány podlaží se berou přímo ze složek na Disku.<br>
-      • Na plánech podlaží jsou špendlíky vybavení (oranžové) a hasicích přístrojů (červené) podle pozic z AppSheet.<br>
+      • Na plánech podlaží jsou špendlíky vybavení (oranžové), hasicích přístrojů (červené) a majetku (modré).<br>
+      • Majetek umístíš do plánu tlačítkem „+ Majetek“ u podlaží nebo v přehledu Majetek. Špendlík odebereš nebo celý záznam smažeš kliknutím na něj.<br>
       • Kliknutím na fotku nebo plán ji otevřeš na celou obrazovku – kolečkem myši / dvěma prsty přiblížíš.<br>
       • Zařízení, vybavení a hasicí přístroje přidáš a upravíš v nabídce po straně nebo u plánu podlaží (po přihlášení, podle přidělených práv).<br>
       • Fotky zařízení, hasičáků, budov a areálů změníš i tady (foťák, soubor, Ctrl+V). Ostatní údaje se dál upravují v AppSheet; změny se tu projeví po „Obnovit“ (nejpozději do 10 minut).<br>
@@ -502,6 +523,11 @@ function build(raw) {
   };
   (T.vybaveni || []).forEach(r => addZ(r, 'v'));
   (T.hasici || []).forEach(r => addZ(r, 'h'));
+  (T.majpoz || []).forEach(r => {
+    const f = db.fMap[norm(r.Patro_ID)]; if (!f || !r.Cislo_Majetku) return;
+    const z = { k: 'z', kind: 'm', name: r.Nazev || ('Majetek ' + r.Cislo_Majetku), r, f, b: f.b, p: f.p, pos: parseXY(r.Pozice), i: db.Z.length };
+    db.Z.push(z); f.zar.push(z);
+  });
   (T.fve || []).forEach(r => {
     const b = db.bMap[norm(r.Budova_ID)];
     const z = { k: 'z', kind: 'e', name: r.Nazev || r.FVE_ID, r, f: null, b, p: (b && b.p) || db.pMap[norm(r.Provozovna_ID)] || null, pos: parseXY(r.Pozice_Plan), gps: gps(r.GPS_FVE), i: db.Z.length };
@@ -719,19 +745,22 @@ function viewF(f) {
   const pins = f.zar.filter(z => z.pos);
   h += '<div class="planlay"><div class="pv" id="planPv"></div><div class="side"><div class="hd"><b>Vybavení na podlaží (' + f.zar.length + ')</b>' +
     '<label><input type="checkbox" checked data-flt="v"><i></i> Vybavení (' + f.zar.filter(z => z.kind === 'v').length + ')</label>' +
-    '<label><input type="checkbox" checked data-flt="h"><i class="h"></i> Hasicí přístroje (' + f.zar.filter(z => z.kind === 'h').length + ')</label></div><ul id="zarList">' +
-    (f.zar.length ? f.zar.map(z => '<li data-z="' + z.i + '" data-kind="' + z.kind + '"><i class="' + (z.pos ? (z.kind === 'h' ? 'h' : '') : 'no') + '"></i><div>' + esc(z.name) + '<small>' + esc([z.r.Kategorie || z.r.Druh, z.r.Umisteni].filter(Boolean).join(' · ')) + (z.pos ? '' : ' · bez pozice') + '</small></div></li>').join('') : '<li style="cursor:default;color:var(--muted)">Žádné zařízení</li>') +
-    '</ul><div class="links">' + Object.keys(EV).filter(k => k !== 'e' && canEd(SECOF[EV[k].tab])).map(k => '<button class="btn" data-add="' + k + '">+ ' + { z: 'Zařízení', v: 'Vybavení', h: 'Hasičák' }[k] + '</button>').join('') + '</div></div></div>';
+    '<label><input type="checkbox" checked data-flt="h"><i class="h"></i> Hasicí přístroje (' + f.zar.filter(z => z.kind === 'h').length + ')</label>' +
+    (canRd('majetek') ? '<label><input type="checkbox" checked data-flt="m"><i class="m"></i> Majetek (' + f.zar.filter(z => z.kind === 'm').length + ')</label>' : '') + '</div><ul id="zarList">' +
+    (f.zar.length ? f.zar.map(z => '<li data-z="' + z.i + '" data-kind="' + z.kind + '"><i class="' + (z.pos ? (z.kind === 'h' ? 'h' : z.kind === 'm' ? 'm' : '') : 'no') + '"></i><div>' + esc(z.name) + '<small>' + esc(z.kind === 'm' ? 'č. ' + z.r.Cislo_Majetku : [z.r.Kategorie || z.r.Druh, z.r.Umisteni].filter(Boolean).join(' · ')) + (z.pos ? '' : ' · bez pozice') + '</small></div></li>').join('') : '<li style="cursor:default;color:var(--muted)">Žádné zařízení</li>') +
+    '</ul><div class="links">' + Object.keys(EV).filter(k => k !== 'e' && canEd(SECOF[EV[k].tab])).map(k => '<button class="btn" data-add="' + k + '">+ ' + { z: 'Zařízení', v: 'Vybavení', h: 'Hasičák' }[k] + '</button>').join('') +
+    (canEd('majetek') ? '<button class="btn" data-addm>+ Majetek</button>' : '') + '</div></div></div>';
   if (plan) h += '<div class="links" style="border:0;padding:10px 0"><a class="btn" target="_blank" rel="noopener" href="' + openUrl(plan) + '">Otevřít plán na Disku</a></div>';
   $('#view').innerHTML = h;
 
   document.querySelectorAll('[data-add]').forEach(x => x.onclick = () => edOpen(x.dataset.add, null, f));
+  const am = document.querySelector('[data-addm]'); if (am) am.onclick = () => mpOpen(null, f);
   const pv = $('#planPv');
-  if (!isImg(plan)) { pv.innerHTML = '<div class="msg">' + (plan ? 'Plán není obrázek – otevři ho na Disku.' : 'K tomuto podlaží není nahraný plán.') + '</div>'; document.querySelectorAll('#zarList li[data-z]').forEach(li => li.onclick = () => { const z = DB.Z[+li.dataset.z]; if (canEd(z.kind === 'h' ? 'hasici' : 'vybaveni')) edOpen('', z); }); return; }
+  if (!isImg(plan)) { pv.innerHTML = '<div class="msg">' + (plan ? 'Plán není obrázek – otevři ho na Disku.' : 'K tomuto podlaží není nahraný plán.') + '</div>'; document.querySelectorAll('#zarList li[data-z]').forEach(li => li.onclick = () => { const z = DB.Z[+li.dataset.z]; if (z.kind === 'm') { if (canEd('majetek')) mpOpen(majItem(z), z.f); } else if (canEd(z.kind === 'h' ? 'hasici' : 'vybaveni')) edOpen('', z); }); return; }
   const viewer = makeViewer(pv, thumb(plan.id, 2400), pins);
   pv.addEventListener('pinclick', e => selectZ(e.detail));
   document.querySelectorAll('#zarList li[data-z]').forEach(li => li.addEventListener('click', () => { const z = DB.Z[+li.dataset.z]; selectZ(z); if (z.pos) viewer.focus(z.pos); }));
-  document.querySelectorAll('[data-flt]').forEach(cb => { const s = cb.dataset.flt === 'h' ? 'hasici' : 'vybaveni'; if (RAW.me && !canRd(s)) cb.parentNode.hidden = true; cb.addEventListener('change', () => {
+  document.querySelectorAll('[data-flt]').forEach(cb => { const s = { h: 'hasici', m: 'majetek' }[cb.dataset.flt] || 'vybaveni'; if (RAW.me && !canRd(s)) cb.parentNode.hidden = true; cb.addEventListener('change', () => {
     pv.querySelectorAll('.pin').forEach(el => { const z = DB.Z[+el.dataset.z]; el.classList.toggle('hid', !document.querySelector('[data-flt="' + z.kind + '"]').checked); });
   }); });
   function selectZ(z) {
@@ -745,11 +774,20 @@ function viewF(f) {
       .map(a => a.filter(Boolean).join(' · ')).filter(Boolean);
     let pop = pv.querySelector('.pop');
     if (!pop) { pop = document.createElement('div'); pv.appendChild(pop); pop.addEventListener('pointerdown', e => e.stopPropagation()); }
+    if (z.kind === 'm') det.splice(0, det.length, 'Majetek č. ' + r.Cislo_Majetku, ...(r.Umistil ? ['umístil ' + r.Umistil + (r.Umisteno ? ', ' + r.Umisteno : '')] : []));
     pop.className = 'pop on' + (z.kind === 'h' ? ' h' : '');
     pop.innerHTML = '<button class="x" aria-label="Zavřít">×</button><div class="pt">' + esc(z.name) + '</div>' + det.map(d => '<div>' + esc(d) + '</div>').join('') +
       (photos.length ? '<div class="pg">' + photos.map(a => '<img referrerpolicy="no-referrer" src="' + thumb(a[0].id, 300) + '" data-lb="' + esc(a[0].id) + '" data-cap="' + esc(z.name + ' – ' + a[1]) + '" title="' + esc(a[1]) + '">').join('') + '</div>' : '');
-    if (canEd(z.kind === 'h' ? 'hasici' : 'vybaveni')) pop.insertAdjacentHTML('beforeend', '<div style="margin-top:8px"><button class="btn" data-ed>✎ Upravit / přesunout</button></div>');
-    const edB = pop.querySelector('[data-ed]'); if (edB) edB.onclick = () => edOpen('', z);
+    if (z.kind === 'm') {
+      if (canEd('majetek')) pop.insertAdjacentHTML('beforeend', '<div class="acts2"><button class="btn" data-ed>✎ Přesunout</button><button class="btn del" data-unpin>Odebrat z plánu</button></div>');
+      const b1 = pop.querySelector('[data-ed]'); if (b1) b1.onclick = () => mpOpen(majItem(z), z.f);
+      const b2 = pop.querySelector('[data-unpin]'); if (b2) b2.onclick = () => mpRemove(majItem(z));
+    } else if (canEd(z.kind === 'h' ? 'hasici' : 'vybaveni')) {
+      pop.insertAdjacentHTML('beforeend', '<div class="acts2"><button class="btn" data-ed>✎ Upravit / přesunout</button>' + (z.pos ? '<button class="btn" data-unpin>Odebrat z plánu</button>' : '') + '<button class="btn del" data-del>🗑 Smazat</button></div>');
+      pop.querySelector('[data-ed]').onclick = () => edOpen('', z);
+      const b2 = pop.querySelector('[data-unpin]'); if (b2) b2.onclick = () => zUnpin(z);
+      pop.querySelector('[data-del]').onclick = () => zDelete(z);
+    }
     pop.querySelector('.x').onclick = () => { pop.classList.remove('on'); pv.querySelectorAll('.pin.sel').forEach(el => el.classList.remove('sel')); };
   }
 }
@@ -761,7 +799,7 @@ function viewSearch(q) {
   DB.P.forEach(p => { if (p.id !== '__bez' && hit([p.name, p.r.Zkratka, p.r.Ulice].join(' '))) out.push(['p', p, 'Provozovna', p.r.Ulice, p.r.Fotografie_Arealu]); });
   DB.B.forEach(b => { if (hit([b.id, b.name, b.r.Zkratka_Budovy, b.r.Spravce_Budovy].join(' '))) out.push(['b', b, 'Budova', b.p.name, b.r.Fotografie_Budovy]); });
   DB.F.forEach(f => { if (hit([f.id, f.r.Nazev_Patra, f.r.Popis_Patra].join(' '))) out.push(['f', f, 'Podlaží', (f.b ? f.b.name : f.p.name), f.r.Plan_Podlazi_URL]); });
-  DB.Z.forEach(z => { if (z.f && hit([z.name, z.r.Kategorie, z.r.Podkategorie, z.r.Vyrobce, z.r.Model, z.r.Seriove_Cislo, z.r.Vyrobni_Cislo, z.r.Umisteni].join(' '))) out.push(['z', z, z.kind === 'h' ? 'Hasicí př.' : 'Zařízení', (z.f.b ? z.f.b.name + ' · ' : '') + (z.f.r.Cislo_Patra || ''), z.r.Fotografie_Zarizeni || z.r.Foto_Zarizeni]); });
+  DB.Z.forEach(z => { if (z.f && hit([z.name, z.r.Kategorie, z.r.Podkategorie, z.r.Vyrobce, z.r.Model, z.r.Seriove_Cislo, z.r.Vyrobni_Cislo, z.r.Umisteni].join(' '))) out.push(['z', z, z.kind === 'h' ? 'Hasicí př.' : z.kind === 'm' ? 'Majetek' : 'Zařízení', (z.f.b ? z.f.b.name + ' · ' : '') + (z.f.r.Cislo_Patra || ''), z.r.Fotografie_Zarizeni || z.r.Foto_Zarizeni]); });
   const max = 150;
   $('#view').innerHTML = '<h2>Výsledky hledání</h2><p class="sub">' + out.length + ' nalezeno' + (out.length > max ? ' (zobrazeno prvních ' + max + ')' : '') + '</p>' +
     (out.length ? '<div class="res">' + out.slice(0, max).map(o => {
@@ -794,7 +832,7 @@ function makeViewer(box, src, pins) {
     msg.remove();
     (pins || []).forEach(p => {
       const el = document.createElement('div');
-      el.className = 'pin' + (p.kind === 'h' ? ' h' : p.kind === 'e' ? ' e' : '');
+      el.className = 'pin' + (p.kind === 'h' ? ' h' : p.kind === 'e' ? ' e' : p.kind === 'm' ? ' m' : '');
       el.style.left = p.pos.x + '%'; el.style.top = p.pos.y + '%';
       el.dataset.z = p.i; el.title = p.name;
       el.addEventListener('pointerdown', e => e.stopPropagation());
@@ -848,7 +886,7 @@ function openLb(id, cap) {
   makeViewer($('#lbPv'), thumb(id, 2400), []);
 }
 function closeLb() { $('#lb').classList.remove('on'); $('#lbPv').innerHTML = ''; }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#lb').classList.contains('on')) closeLb(); else if (!$('#liMo').hidden) $('#liMo').hidden = true; else if (!$('#edMo').hidden) edClose(); else document.querySelectorAll('.mo').forEach(m => m.hidden = true); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#lb').classList.contains('on')) closeLb(); else if (!$('#liMo').hidden) $('#liMo').hidden = true; else if (!$('#edMo').hidden) edClose(); else if (!$('#mpMo').hidden) mpClose(); else document.querySelectorAll('.mo').forEach(m => m.hidden = true); } });
 
 /* ====== Evidence: zařízení / vybavení / hasicí přístroje ====== */
 // Zařízení i vybavení jsou v listu Vybaveni; jako vybavení se berou pomůcky a záznamy bez kategorie.
@@ -961,6 +999,8 @@ function edOpen(t, z, f) {
   $('#edL').onchange = () => { locChanged(); edFiles(); };
   $('#edClr').onclick = () => { if (ED.mode === 'map') { ED.gps = null; if (ED.mapPut) ED.mapPut(); } else ED.pos = null; edPin(); };
   $('#edErr').textContent = '';
+  $('#edDel').hidden = !z;
+  $('#edDel').onclick = () => zDelete(z, true);
   $('#edSave').disabled = false;
   PH = null; $('#edPh').innerHTML = '';
   if (PHOTO[E.tab]) phInit($('#edPh'), E.tab, r);
@@ -1426,7 +1466,7 @@ async function viewAdmin() {
   if (location.hash !== '#a/prava') return;
   const R = {}; Object.keys(SEC).forEach(s => { R[s] = d.rights[s] || { pub: false, read: [], edit: [] }; });
   $('#view').innerHTML = '<h2>Práva</h2><p class="sub">Jeden e-mail na řádek. Celou firmu povolíš zápisem <b>@psas.cz</b>. Kdo smí upravovat, smí i číst.</p><form id="adF">' +
-    Object.keys(SEC).map(s => '<div class="adm" data-s="' + s + '"><b>' + SEC[s] + '</b><label' + (NOPUB.indexOf(s) >= 0 || s === 'budovy' ? ' hidden' : '') + '><input type="checkbox"' + (R[s].pub ? ' checked' : '') + '> Číst mohou všichni přihlášení (@psas.cz)</label><div class="two"><label' + (s === 'majetek' ? ' hidden' : '') + '>Upravovat mohou<textarea rows="4" data-l="edit">' + esc(R[s].edit.join('\n')) + '</textarea></label><label' + (s === 'budovy' ? ' hidden' : '') + '>' + (NOPUB.indexOf(s) >= 0 ? 'Číst mohou' : 'Číst mohou (když není povoleno všem)') + '<textarea rows="4" data-l="read">' + esc(R[s].read.join('\n')) + '</textarea></label></div></div>').join('') +
+    Object.keys(SEC).map(s => '<div class="adm" data-s="' + s + '"><b>' + SEC[s] + '</b><label' + (NOPUB.indexOf(s) >= 0 || s === 'budovy' ? ' hidden' : '') + '><input type="checkbox"' + (R[s].pub ? ' checked' : '') + '> Číst mohou všichni přihlášení (@psas.cz)</label><div class="two"><label>' + (s === 'majetek' ? 'Umisťovat do plánů mohou' : 'Upravovat mohou') + '<textarea rows="4" data-l="edit">' + esc(R[s].edit.join('\n')) + '</textarea></label><label' + (s === 'budovy' ? ' hidden' : '') + '>' + (NOPUB.indexOf(s) >= 0 ? 'Číst mohou' : 'Číst mohou (když není povoleno všem)') + '<textarea rows="4" data-l="read">' + esc(R[s].read.join('\n')) + '</textarea></label></div></div>').join('') +
     '<p class="sub">Administrátoři (mění se ve vlastnostech skriptu, ADMIN_EMAIL): ' + esc(d.admins.join(', ')) + '</p><button class="btn green" id="adB">Uložit práva</button> <span class="ferr" id="adE" role="alert"></span></form>';
   $('#adF').onsubmit = async e => {
     e.preventDefault();
@@ -1625,10 +1665,165 @@ async function viewMajetek() {
   $('#mMore').onclick = () => { n += 200; draw(); };
   $('#lsT').onclick = e => {
     const tr = e.target.closest('tr[data-r]'); if (!tr) return;
-    const r = R[+tr.dataset.r].r;
-    xOpen(r['Název'] || 'Majetek', '<div class="info"><dl>' + Object.keys(r).map(k => '<dt>' + esc(k) + '</dt><dd>' + esc(r[k]) + '</dd>').join('') + '</dl></div>');
+    const r = R[+tr.dataset.r].r, it = { cislo: r['Číslo majetku'] || '', nazev: r['Název'] || '' };
+    const z = DB.Z.find(x => x.kind === 'm' && x.r.Cislo_Majetku === it.cislo);
+    xOpen(r['Název'] || 'Majetek', (z ? '<p>📍 Umístěno: <a href="' + href('f', z.f.id) + '" onclick="document.getElementById(\'xMo\').hidden=true">' + esc((z.f.b ? z.f.b.name + ' · ' : z.p.name + ' · ') + (z.f.r.Cislo_Patra || z.f.name)) + '</a></p>' : '') +
+      (it.cislo && canEd('majetek') ? '<p><button class="btn green" id="mpGo">' + (z ? '✎ Přesunout v plánu' : '📍 Umístit do plánu') + '</button>' + (z ? ' <button class="btn del" id="mpUn">Odebrat z plánu</button>' : '') + '</p>' : '') +
+      '<div class="info"><dl>' + Object.keys(r).map(k => '<dt>' + esc(k) + '</dt><dd>' + esc(r[k]) + '</dd>').join('') + '</dl></div>');
+    if ($('#mpGo')) $('#mpGo').onclick = () => { $('#xMo').hidden = true; mpOpen(it, z ? z.f : null); };
+    if ($('#mpUn')) $('#mpUn').onclick = () => { $('#xMo').hidden = true; mpRemove(it); };
   };
   run();
+}
+
+/* ====== Mazání a odebírání z plánu ====== */
+const TABOF = z => z.kind === 'h' ? 'hasici' : z.kind === 'e' ? 'fve' : 'vybaveni';
+async function zUnpin(z) {
+  const tab = TABOF(z);
+  if (!guard(SECOF[tab]) || !z.r._row) return;
+  if (!confirm('Odebrat „' + z.name + '“ z plánu? Záznam zůstane, jen bez pozice.')) return;
+  const vals = {}; vals[POSCOL[tab]] = ''; if (tab === 'vybaveni') vals.XY_Pozice_Y = '';
+  setStatus('Ukládám…');
+  try {
+    const orig = Object.assign({}, z.r); delete orig._row;
+    const d = await apiPost({ action: 'save', table: tab, row: z.r._row, orig, values: vals });
+    putRow(tab, z.r._row, d.row); refreshLocal(); setStatus('Odebráno z plánu ✓');
+  } catch (e) { setStatus(e.message, true); alert(e.message); }
+}
+async function zDelete(z, fromEditor) {
+  const tab = TABOF(z);
+  if (!guard(SECOF[tab])) return;
+  if (!z.r._row) { alert('Nejdřív načti čerstvá data tlačítkem Obnovit.'); return; }
+  if (!confirm('Opravdu SMAZAT „' + z.name + '“ z evidence?\n\nZáznam zmizí z tabulky i z AppSheet. Jeho údaje zůstanou jen v historii změn (list Log_Uprav).')) return;
+  if (fromEditor) { ED.busy = true; $('#edDel').disabled = true; }
+  setStatus('Mažu…');
+  try {
+    const orig = Object.assign({}, z.r); delete orig._row;
+    await apiPost({ action: 'delete', table: tab, row: z.r._row, orig });
+    const T = RAW.tables[tab] || [], row = z.r._row;
+    RAW.tables[tab] = T.filter(x => x._row !== row).map(x => x._row > row ? Object.assign({}, x, { _row: x._row - 1 }) : x);
+    if (fromEditor) { ED.busy = false; edClose(); }
+    refreshLocal(); setStatus('Smazáno ✓');
+  } catch (e) {
+    if (fromEditor && ED) { ED.busy = false; $('#edErr').textContent = e.message; }
+    else alert(e.message);
+    setStatus(e.message, true);
+  } finally { if ($('#edDel')) $('#edDel').disabled = false; }
+}
+
+/* ====== Umístění majetku do plánů podlaží ====== */
+const majItem = z => ({ cislo: z.r.Cislo_Majetku, nazev: z.r.Nazev || '' });
+let MP = null;
+async function majLoad() {
+  if (MAJ) return MAJ;
+  const d = await apiPost({ action: 'list', table: 'majetek' });
+  if (!d.head || !d.data) throw new Error('Apps Script je ve starší verzi – nasaď novou verzi skriptu.');
+  MAJ = d.data.map(a => {
+    const r = {}; d.head.forEach((h, i) => { if (a[i]) r[h] = a[i]; });
+    return { r, s: fold(a.join(' ')), y: +((r['Dat.zařazení'] || '').match(/\d{4}/) || [0])[0] };
+  });
+  return MAJ;
+}
+function mpOpen(item, f) {
+  if (!guard('majetek')) return;
+  const cur = item ? DB.Z.find(x => x.kind === 'm' && x.r.Cislo_Majetku === item.cislo) : null;
+  if (!f && cur) f = cur.f;
+  MP = { item, f, pos: cur && cur.f === f ? cur.pos : null, cur };
+  $('#mpT').textContent = item ? (cur ? 'Přesunout: ' : 'Umístit: ') + (item.nazev || item.cislo) : 'Umístit majetek do plánu';
+  const p = f ? f.p : null;
+  $('#mpFl').innerHTML = (item ? '<label class="w">Majetek<input value="' + esc(item.cislo + ' – ' + item.nazev) + '" disabled></label>' :
+    '<label class="w">Majetek * <input type="search" id="mpQ" placeholder="Hledej číslo nebo název majetku…"><div class="mpres" id="mpRes"><div style="cursor:default;color:var(--muted)">Načítám seznam majetku…</div></div></label>') +
+    '<label>Provozovna *<select id="mpP">' + opts(DB.P.filter(x => x.id !== '__bez').map(x => [x.id, x.name]), p ? p.id : '', '– vyber –') + '</select></label><label>Podlaží *<select id="mpL"></select></label>';
+  const fillL = () => {
+    const P = DB.pMap[norm($('#mpP').value)], o = (v, n) => '<option value="' + esc(v) + '"' + (MP.f && v === MP.f.id ? ' selected' : '') + '>' + esc(n) + '</option>';
+    $('#mpL').innerHTML = '<option value="">– vyber –</option>' + (P ? P.budovy.map(b => '<optgroup label="' + esc(b.name) + '">' + b.patra.map(x => o(x.id, (x.r.Cislo_Patra || x.name) + (x.r.Popis_Patra ? ' – ' + x.r.Popis_Patra : ''))).join('') + '</optgroup>').join('') + P.patraBez.map(x => o(x.id, x.name)).join('') : '');
+  };
+  fillL();
+  $('#mpP').onchange = () => { MP.f = null; MP.pos = null; fillL(); mpPlan(); };
+  $('#mpL').onchange = () => { MP.f = DB.fMap[norm($('#mpL').value)] || null; MP.pos = MP.cur && MP.cur.f === MP.f ? MP.cur.pos : null; mpPlan(); };
+  $('#mpDel').hidden = !cur; $('#mpDel').onclick = () => mpRemove(item, true);
+  $('#mpErr').textContent = ''; $('#mpSave').disabled = false;
+  $('#mpMo').hidden = false;
+  mpPlan();
+  if (!item) {
+    const tk = MP;
+    majLoad().then(L => {
+      if (MP !== tk) return;
+      const res = $('#mpRes');
+      const run = () => {
+        const w = fold($('#mpQ').value).split(/\s+/).filter(Boolean);
+        const R = w.length ? L.filter(x => w.every(q => x.s.indexOf(q) >= 0)).slice(0, 60) : [];
+        res.innerHTML = R.length ? R.map((x, i) => '<div data-i="' + i + '"' + (MP.item && MP.item.cislo === x.r['Číslo majetku'] ? ' class="on"' : '') + '><b>' + esc(x.r['Číslo majetku'] || '') + '</b> ' + esc(x.r['Název'] || '') + '<small>' + esc([x.r['Útvar'], x.r['Místnost'], x.r['Zodp. osoba']].filter(Boolean).join(' · ')) + '</small></div>').join('') :
+          '<div style="cursor:default;color:var(--muted)">' + (w.length ? 'Nic nenalezeno.' : 'Začni psát číslo nebo název (' + L.length.toLocaleString('cs-CZ') + ' položek).') + '</div>';
+        res.onclick = e => {
+          const d = e.target.closest('[data-i]'); if (!d) return;
+          const x = R[+d.dataset.i]; MP.item = { cislo: x.r['Číslo majetku'] || '', nazev: x.r['Název'] || '' };
+          res.querySelectorAll('.on').forEach(q => q.classList.remove('on')); d.classList.add('on');
+          const z = DB.Z.find(q => q.kind === 'm' && q.r.Cislo_Majetku === MP.item.cislo);
+          if (z) $('#mpErr').textContent = 'Pozor: tato položka už je umístěná (' + (z.f.r.Cislo_Patra || z.f.name) + ') – uložením se přesune.';
+          else $('#mpErr').textContent = '';
+        };
+      };
+      $('#mpQ').oninput = run; run(); $('#mpQ').focus();
+    }).catch(e => { if (MP === tk) $('#mpRes').innerHTML = '<div style="cursor:default;color:#c0392b">' + esc(e.message) + '</div>'; });
+  }
+}
+function mpClose() { if (MP && MP.busy) return; $('#mpMo').hidden = true; $('#mpPl').innerHTML = ''; MP = null; }
+function mpPlan() {
+  const me = MP, f = me.f, plan = f && fileOf(f.r.Plan_Podlazi_URL);
+  $('#mpPl').innerHTML = '<div class="pv"></div>';
+  const box = $('#mpPl .pv');
+  me.viewer = null;
+  if (!isImg(plan)) { box.innerHTML = '<div class="msg">' + (f ? 'K podlaží není plán jako obrázek, místo nelze označit.' : 'Vyber podlaží a pak klikni do plánu.') + '</div>'; return mpPin(); }
+  me.viewer = makeViewer(box, thumb(plan.id, 2400), f.zar.filter(x => x.pos && x !== me.cur));
+  let d = null, down = 0;
+  box.addEventListener('pointerdown', e => { down++; d = down > 1 ? null : { x: e.clientX, y: e.clientY }; });
+  box.addEventListener('pointerup', e => {
+    const s = d; d = null; down = Math.max(0, down - 1);
+    if (!s || me.busy || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 5) return;
+    const pos = me.viewer.toPct(e.clientX, e.clientY);
+    if (pos) { me.pos = pos; mpPin(); }
+  });
+  box.addEventListener('pointercancel', () => { d = null; down = 0; });
+  mpPin();
+}
+function mpPin() {
+  const st = MP.viewer && MP.viewer.stage;
+  if (st) {
+    st.querySelectorAll('.pin.new').forEach(x => x.remove());
+    if (MP.pos) { const el = document.createElement('div'); el.className = 'pin new'; el.style.left = MP.pos.x + '%'; el.style.top = MP.pos.y + '%'; st.appendChild(el); }
+  }
+  $('#mpPos').textContent = !MP.viewer ? '' : MP.pos ? 'Místo označeno – kliknutím do plánu ho změníš.' : 'Klikni do plánu a označ místo.';
+}
+function majPut(cislo, row) {
+  RAW.tables.majpoz = (RAW.tables.majpoz || []).filter(x => x.Cislo_Majetku !== cislo);
+  if (row) RAW.tables.majpoz.push(row);
+}
+$('#mpSave').onclick = async () => {
+  const me = MP; if (!me || me.busy) return;
+  const err = t => { $('#mpErr').textContent = t; };
+  if (!me.item || !me.item.cislo) return err('Vyber položku majetku.');
+  if (!me.f) return err('Vyber podlaží.');
+  if (!me.pos) return err('Klikni do plánu a označ místo.');
+  me.busy = true; $('#mpSave').disabled = true; $('#mpSave').textContent = 'Ukládám…'; err('');
+  try {
+    const d = await apiPost({ action: 'majPos', cislo: me.item.cislo, nazev: me.item.nazev, patro: me.f.id, pos: me.pos.x.toFixed(6) + ', ' + me.pos.y.toFixed(6) });
+    majPut(me.item.cislo, d.row);
+    me.busy = false; mpClose(); refreshLocal(); setStatus('Majetek umístěn ✓');
+  } catch (e) { err(e.message); }
+  finally { me.busy = false; $('#mpSave').disabled = false; $('#mpSave').textContent = 'Uložit'; }
+};
+async function mpRemove(item, fromModal) {
+  if (!guard('majetek') || !item) return;
+  if (!confirm('Odebrat „' + (item.nazev || item.cislo) + '“ z plánu? Položka v majetku zůstane.')) return;
+  if (fromModal && MP) MP.busy = true;
+  setStatus('Ukládám…');
+  try {
+    await apiPost({ action: 'majPos', cislo: item.cislo, pos: '' });
+    majPut(item.cislo, null);
+    if (fromModal && MP) { MP.busy = false; mpClose(); }
+    refreshLocal(); setStatus('Odebráno z plánu ✓');
+  } catch (e) { if (MP) MP.busy = false; setStatus(e.message, true); alert(e.message); }
 }
 
 /* ====== Fotografie: foťák, výběr, schránka, přetažení, otočení ====== */
