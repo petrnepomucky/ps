@@ -164,6 +164,8 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 #mpFl .msel .ls label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:5px 6px;font-size:13px;font-weight:400;color:var(--ink,#1d2b24);cursor:pointer;border-radius:6px;margin:0}
 #mpFl .msel .ls label:hover{background:#eef6f1}
 #mpFl .msel .ls input{width:auto;margin:0;padding:0;accent-color:var(--g)}
+#mpInfo{grid-column:1/-1;max-height:min(38vh,340px);overflow:auto}
+#mpInfo:empty{display:none}
 .msel .pn{min-width:280px}
 .msel .ls small{color:var(--muted);margin-left:auto}
 .msel .ft{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;border-top:1px solid #eef1ef;padding-top:6px;margin-top:4px}
@@ -1751,7 +1753,7 @@ function mpOpen(item, f) {
   $('#mpFl').innerHTML = (item ? '<label class="w">Majetek<input value="' + esc(item.cislo + ' – ' + item.nazev) + '" disabled></label>' :
     '<label>Střediska<div class="msel" id="mpS"><button type="button">Všechna střediska</button><div class="pn" hidden><input type="search" placeholder="Hledat středisko…"><div class="ls"></div><div class="ft"><button type="button" class="btn" data-a="none">Všechna</button><button type="button" class="btn" data-a="prov">Podle provozovny</button><button type="button" class="btn green" data-a="ok">Hotovo</button></div></div></div></label><label>Majetek * <input type="search" id="mpQ" placeholder="Hledej číslo nebo název, -slovo vyloučí…"></label>' +
     '<label class="w" style="margin-top:-8px"><div class="mpres" id="mpRes"><div style="cursor:default;color:var(--muted)">Načítám seznam majetku…</div></div></label>') +
-    '<label>Provozovna *<select id="mpP">' + opts(DB.P.filter(x => x.id !== '__bez').map(x => [x.id, x.name]), p ? p.id : '', '– vyber –') + '</select></label><label>Podlaží *<select id="mpL"></select></label>';
+    '<label>Provozovna *<select id="mpP">' + opts(DB.P.filter(x => x.id !== '__bez').map(x => [x.id, x.name]), p ? p.id : '', '– vyber –') + '</select></label><label>Podlaží *<select id="mpL"></select></label><div class="w" id="mpInfo"></div>';
   const fillL = () => {
     const P = DB.pMap[norm($('#mpP').value)], o = (v, n) => '<option value="' + esc(v) + '"' + (MP.f && v === MP.f.id ? ' selected' : '') + '>' + esc(n) + '</option>';
     $('#mpL').innerHTML = '<option value="">– vyber –</option>' + (P ? P.budovy.map(b => '<optgroup label="' + esc(b.name) + '">' + b.patra.map(x => o(x.id, (x.r.Cislo_Patra || x.name) + (x.r.Popis_Patra ? ' – ' + x.r.Popis_Patra : ''))).join('') + '</optgroup>').join('') + P.patraBez.map(x => o(x.id, x.name)).join('') : '');
@@ -1763,6 +1765,13 @@ function mpOpen(item, f) {
   $('#mpErr').textContent = ''; $('#mpSave').disabled = false;
   $('#mpMo').hidden = false;
   mpPlan();
+  if (item) {
+    // u už vybrané položky dotáhnout ostatní údaje z majetku
+    const tk = MP;
+    $('#mpInfo').innerHTML = '<p class="sub">Načítám údaje o majetku…</p>';
+    majLoad().then(L => { if (MP !== tk) return; const x = L.find(q => q.r['Číslo majetku'] === item.cislo); mpInfo(x ? x.r : null, !x); })
+      .catch(() => { if (MP === tk) $('#mpInfo').innerHTML = ''; });
+  }
   if (!item) {
     const tk = MP;
     majLoad().then(L => {
@@ -1796,7 +1805,7 @@ function mpOpen(item, f) {
           '<div style="cursor:default;color:var(--muted)">' + (w.length || st ? 'Nic nenalezeno.' : 'Vyber středisko nebo začni psát číslo nebo název (' + L.length.toLocaleString('cs-CZ') + ' položek).') + '</div>';
         res.onclick = e => {
           const d = e.target.closest('[data-i]'); if (!d) return;
-          const x = R[+d.dataset.i]; MP.item = { cislo: x.r['Číslo majetku'] || '', nazev: x.r['Název'] || '' };
+          const x = R[+d.dataset.i]; MP.item = { cislo: x.r['Číslo majetku'] || '', nazev: x.r['Název'] || '' }; mpInfo(x.r);
           // vybráno: do pole se propíše položka a nabídka se zavře
           $('#mpQ').value = MP.item.cislo + ' – ' + MP.item.nazev; res.hidden = true;
           const z = DB.Z.find(q => q.kind === 'm' && q.r.Cislo_Majetku === MP.item.cislo);
@@ -1806,13 +1815,20 @@ function mpOpen(item, f) {
       };
       const openRes = () => { if (MP.item && !$('#mpQ').value.trim()) MP.item = null; if (!MP.item) { res.hidden = false; run(); } };
       MP.strSet = () => { if (!MP.strAuto) return; MP.str = new Set(provStr()); label(); openRes(); };
-      $('#mpQ').oninput = () => { MP.item = null; $('#mpErr').textContent = ''; res.hidden = false; run(); };
+      $('#mpQ').oninput = () => { MP.item = null; mpInfo(null); $('#mpErr').textContent = ''; res.hidden = false; run(); };
       $('#mpQ').onfocus = () => { if (MP.item) $('#mpQ').select(); };
       run(); MP.strSet(); $('#mpQ').focus();
     }).catch(e => { if (MP === tk) $('#mpRes').innerHTML = '<div style="cursor:default;color:#c0392b">' + esc(e.message) + '</div>'; });
   }
 }
 function mpStr() { if (MP && MP.strSet) MP.strSet(); }
+/** Ostatní údaje o vybraném majetku (prázdné hodnoty se nezobrazují). */
+function mpInfo(r, missing) {
+  const box = $('#mpInfo'); if (!box) return;
+  if (!r) { box.innerHTML = missing ? '<p class="sub">Položka už není mezi aktivním majetkem.</p>' : ''; return; }
+  const skip = ['Odkaz'];
+  box.innerHTML = '<div class="info" style="margin-top:4px"><dl>' + Object.keys(r).filter(k => skip.indexOf(k) < 0 && String(r[k]).trim()).map(k => '<dt>' + esc(k) + '</dt><dd>' + esc(r[k]) + '</dd>').join('') + '</dl></div>';
+}
 function mpClose() { if (MP && MP.busy) return; $('#mpMo').hidden = true; $('#mpPl').innerHTML = ''; MP = null; }
 function mpPlan() {
   const me = MP, f = me.f, plan = f && fileOf(f.r.Plan_Podlazi_URL);
