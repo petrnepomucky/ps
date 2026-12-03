@@ -228,6 +228,10 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .fm .ph1{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-bottom:6px;min-height:34px}
 .ferr{color:var(--red);font-size:13px;margin-right:auto;align-self:center}
 .pin.new{background:var(--g);z-index:5;pointer-events:none}
+.pin.sy::after{display:none}
+.pin .s{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(45deg);font-size:13px;line-height:1;color:#fff;font-weight:800;font-family:system-ui,sans-serif;pointer-events:none}
+.pin.sel .s{font-size:16px}
+#zarList .sy{display:inline-block;width:18px;text-align:center;margin-right:2px}
 .btn[hidden]{display:none}
 @media (max-width:900px){.shell{flex-direction:column}.menu{width:auto;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px 8px}.menu small{display:none}.menu a{white-space:nowrap}.fm{grid-template-columns:1fr}.fm .pv{height:46vh}}
 [hidden]{display:none!important}
@@ -772,7 +776,7 @@ function viewF(f) {
     '<label><input type="checkbox" checked data-flt="v"><i></i> Vybavení (' + f.zar.filter(z => z.kind === 'v').length + ')</label>' +
     '<label><input type="checkbox" checked data-flt="h"><i class="h"></i> Hasicí přístroje (' + f.zar.filter(z => z.kind === 'h').length + ')</label>' +
     (canRd('majetek') ? '<label><input type="checkbox" checked data-flt="m"><i class="m"></i> Majetek (' + f.zar.filter(z => z.kind === 'm').length + ')</label>' : '') + '</div><ul id="zarList">' +
-    (f.zar.length ? f.zar.map(z => '<li data-z="' + z.i + '" data-kind="' + z.kind + '"><i class="' + (z.pos ? (z.kind === 'h' ? 'h' : z.kind === 'm' ? 'm' : '') : 'no') + '"' + (z.pos && z.color ? ' style="background:' + z.color + '"' : '') + '></i><div>' + esc(z.name) + '<small>' + esc(z.kind === 'm' ? 'č. ' + z.r.Cislo_Majetku : [z.r.Kategorie || z.r.Druh, z.r.Umisteni].filter(Boolean).join(' · ')) + (z.pos ? '' : ' · bez pozice') + '</small></div></li>').join('') : '<li style="cursor:default;color:var(--muted)">Žádné zařízení</li>') +
+    (f.zar.length ? f.zar.map(z => '<li data-z="' + z.i + '" data-kind="' + z.kind + '"><i class="' + (z.pos ? (z.kind === 'h' ? 'h' : z.kind === 'm' ? 'm' : '') : 'no') + '"' + (z.pos && z.color ? ' style="background:' + z.color + '"' : '') + '></i><div><span class="sy">' + esc(symOf(z)) + '</span>' + esc(z.name) + '<small>' + esc(z.kind === 'm' ? 'č. ' + z.r.Cislo_Majetku : [z.r.Kategorie || z.r.Druh, z.r.Umisteni].filter(Boolean).join(' · ')) + (z.pos ? '' : ' · bez pozice') + '</small></div></li>').join('') : '<li style="cursor:default;color:var(--muted)">Žádné zařízení</li>') +
     '</ul><div class="links">' + Object.keys(EV).filter(k => k !== 'e' && canEd(SECOF[EV[k].tab])).map(k => '<button class="btn" data-add="' + k + '">+ ' + { z: 'Zařízení', v: 'Vybavení', h: 'Hasičák' }[k] + '</button>').join('') +
     (canEd('majetek') ? '<button class="btn" data-addm>+ Majetek</button>' : '') + '</div></div></div>';
   if (plan) h += '<div class="links" style="border:0;padding:10px 0"><a class="btn" target="_blank" rel="noopener" href="' + openUrl(plan) + '">Otevřít plán na Disku</a></div>';
@@ -861,7 +865,8 @@ function makeViewer(box, src, pins) {
       el.className = 'pin' + (p.kind === 'h' ? ' h' : p.kind === 'e' ? ' e' : p.kind === 'm' ? ' m' : '');
       el.style.left = p.pos.x + '%'; el.style.top = p.pos.y + '%';
       if (p.color) el.style.background = p.color;
-      el.dataset.z = p.i; el.title = p.name;
+      const sy = symOf(p); if (sy) { el.classList.add('sy'); el.innerHTML = '<span class="s">' + esc(sy) + '</span>'; }
+      el.dataset.z = p.i; el.title = p.name + (p.r && (p.r.Kategorie || p.r.Podkategorie) ? ' – ' + [p.r.Kategorie, p.r.Podkategorie].filter(Boolean).join(' / ') : '');
       el.addEventListener('pointerdown', e => e.stopPropagation());
       el.addEventListener('click', e => { e.stopPropagation(); box.dispatchEvent(new CustomEvent('pinclick', { detail: p })); });
       stage.appendChild(el);
@@ -934,6 +939,21 @@ const SECOF = { vybaveni: 'vybaveni', hasici: 'hasici', fve: 'energetika' };
 /* Barvy špendlíků ('' = výchozí podle druhu) */
 const PALETA = [['', 'Výchozí'], ['#e74c3c', 'Červená'], ['#f39c12', 'Oranžová'], ['#f1c40f', 'Žlutá'], ['#27ae60', 'Zelená'], ['#00a8a8', 'Tyrkysová'], ['#1a5eb8', 'Modrá'], ['#8e44ad', 'Fialová'], ['#e84393', 'Růžová'], ['#7f5539', 'Hnědá'], ['#7f8c8d', 'Šedá'], ['#2d3436', 'Černá']];
 const IDCOL = { vybaveni: 'Vybaveni_ID', hasici: 'Zarízeni_ID' };
+const KINDCOL = { v: 'var(--o)', h: 'var(--red)', m: '#1a5eb8', e: '#e0a800' };
+/* Symbol ve špendlíku podle kategorie (první shoda vyhrává); neznámá kategorie = její první písmeno */
+const SYMS = [[/hydrant/, '🚒'], [/hlasi|eps\b|pozarni signal/, '🔔'], [/sprinkl|stabil/, '💦'], [/klapk/, '🔲'], [/unik|nouzov/, '🚪'], [/lekarn|prvni pomoc/, '➕'],
+  [/hasic|prenosn|co2|prask|penov/, '🧯'], [/zavor/, '🚧'], [/vrat|bran/, '🚪'], [/vytah/, '🛗'], [/kamer|cctv/, '📹'], [/zabezp|alarm|pzts|ezs/, '🚨'],
+  [/rozvad|elektr|jistic/, '⚡'], [/nabij|wallbox|dobij/, '🔌'], [/fotovolt|fve|solar/, '☀️'], [/kotel|topen|vytap|horak/, '🔥'], [/klima|vzduchotech|ventil|chlaz/, '❄️'],
+  [/vod|cerpad|kanaliz|odluc/, '💧'], [/osvetl|svitid|lamp/, '💡'], [/vah|vazen/, '⚖️'], [/kompres/, '🌀'], [/pocitac|server|\bit\b|tisk/, '💻'], [/lis\b|lisy|stroj/, '⚙️'], [/kontejner|nadob/, '🗑️']];
+function symOf(z) {
+  if (!z) return '';
+  if (z.kind === 'm') return '📦';
+  const r = z.r, t = fold([r.Podkategorie, r.Kategorie, r.Druh].filter(Boolean).join(' '));
+  for (const x of SYMS) if (x[0].test(t)) return x[1];
+  if (z.kind === 'h') return '🧯';
+  const k = String(r.Kategorie || '').trim();
+  return k ? k[0].toUpperCase() : '';
+}
 const swHtml = (id, cur) => '<div class="sw" id="' + id + '">' + PALETA.map(c => '<button type="button" data-c="' + c[0] + '" title="' + c[1] + '"' + (c[0] ? ' style="background:' + c[0] + '"' : '') + ((cur || '') === c[0] ? ' class="on"' : '') + '></button>').join('') + '</div>';
 function swBind(id, onPick) {
   const el = $('#' + id); el.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; el.querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); onPick(b.dataset.c); };
@@ -1028,7 +1048,7 @@ function edOpen(t, z, f) {
     $('#edL').innerHTML = '<option value="">– vyber –</option>' + (P ? fve ? P.budovy.map(b => o('b:' + b.id, b.name)).join('') : P.budovy.map(b => '<optgroup label="' + esc(b.name) + '">' + b.patra.map(x => o('f:' + x.id, (x.r.Cislo_Patra || x.name) + (x.r.Popis_Patra ? ' – ' + x.r.Popis_Patra : ''))).join('') + o('b:' + b.id, 'bez podlaží') + '</optgroup>').join('') + P.patraBez.map(x => o('f:' + x.id, x.name)).join('') : '');
   };
   ED.color0 = ED.color = z ? z.color || '' : '';
-  if (!fve) { $('#edFl').insertAdjacentHTML('beforeend', '<div class="w lab">Barva špendlíku v plánu' + swHtml('edSw', ED.color) + '</div>'); swBind('edSw', c => { ED.color = c; }); }
+  if (!fve) { $('#edFl').insertAdjacentHTML('beforeend', '<div class="w lab">Barva špendlíku v plánu' + swHtml('edSw', ED.color) + '</div>'); swBind('edSw', c => { ED.color = c; edPin(); }); }
   fillL(ED.loc0);
   const locChanged = () => { if (fve) { if (!ED.gps) edPlan(); return; } ED.pos = $('#edL').value === ED.loc0 ? ED.pos0 : null; edPlan(); };
   $('#edP').onchange = () => { fillL(ED.loc0); locChanged(); edFiles(); };
@@ -1151,13 +1171,21 @@ async function fveShow(z, list) {
     return [+x.gps.lat, +x.gps.lon]; });
   if (pts.length > 1) G.m.fitBounds(pts, { padding: [40, 40], maxZoom: 19 });
 }
+/** Špendlík právě umisťované položky – ve zvolené barvě a se symbolem, se zeleným obrysem. */
+function newPin(pos, color, sy) {
+  const el = document.createElement('div'); el.className = 'pin new sel' + (sy ? ' sy' : '');
+  el.style.left = pos.x + '%'; el.style.top = pos.y + '%'; el.style.background = color;
+  el.style.outline = '3px solid var(--g)'; el.style.outlineOffset = '1px';
+  if (sy) el.innerHTML = '<span class="s">' + esc(sy) + '</span>';
+  return el;
+}
 function edPin() {
   const st = ED.viewer && ED.viewer.stage;
   if (st) {
     st.querySelectorAll('.pin.new').forEach(x => x.remove());
     if (ED.pos) {
-      const el = document.createElement('div'); el.className = 'pin new';
-      el.style.left = ED.pos.x + '%'; el.style.top = ED.pos.y + '%'; st.appendChild(el);
+      const el = newPin(ED.pos, ED.color || KINDCOL[ED.tab === 'hasici' ? 'h' : ED.tab === 'fve' ? 'e' : 'v'], ED.z ? symOf(ED.z) : (ED.tab === 'hasici' ? '🧯' : ''));
+      st.appendChild(el);
     }
   }
   if (ED.mode === 'map') { $('#edPos').textContent = ED.gps ? 'Místo označeno – kliknutím do mapy ho změníš.' : 'Klikni do mapy a označ místo fotovoltaiky.'; $('#edClr').hidden = !ED.gps; return; }
@@ -1783,7 +1811,7 @@ function mpOpen(item, f) {
     '<label>Provozovna *<select id="mpP">' + opts(DB.P.filter(x => x.id !== '__bez').map(x => [x.id, x.name]), p ? p.id : '', '– vyber –') + '</select></label><label>Podlaží *<select id="mpL"></select></label>' +
     '<label class="w">Poznámka<textarea id="mpNote" rows="2" placeholder="Vlastní poznámka k umístění…">' + esc(cur ? cur.r.Poznamka || '' : '') + '</textarea></label>' +
     '<div class="w lab">Barva špendlíku' + swHtml('mpSw', MP.color) + '</div><div class="w" id="mpInfo"></div>';
-  swBind('mpSw', c => { MP.color = c; });
+  swBind('mpSw', c => { MP.color = c; mpPin(); });
   const fillL = () => {
     const P = DB.pMap[norm($('#mpP').value)], o = (v, n) => '<option value="' + esc(v) + '"' + (MP.f && v === MP.f.id ? ' selected' : '') + '>' + esc(n) + '</option>';
     $('#mpL').innerHTML = '<option value="">– vyber –</option>' + (P ? P.budovy.map(b => '<optgroup label="' + esc(b.name) + '">' + b.patra.map(x => o(x.id, (x.r.Cislo_Patra || x.name) + (x.r.Popis_Patra ? ' – ' + x.r.Popis_Patra : ''))).join('') + '</optgroup>').join('') + P.patraBez.map(x => o(x.id, x.name)).join('') : '');
@@ -1882,7 +1910,7 @@ function mpPin() {
   const st = MP.viewer && MP.viewer.stage;
   if (st) {
     st.querySelectorAll('.pin.new').forEach(x => x.remove());
-    if (MP.pos) { const el = document.createElement('div'); el.className = 'pin new'; el.style.left = MP.pos.x + '%'; el.style.top = MP.pos.y + '%'; st.appendChild(el); }
+    if (MP.pos) st.appendChild(newPin(MP.pos, MP.color || KINDCOL.m, '📦'));
   }
   $('#mpPos').textContent = !MP.viewer ? '' : MP.pos ? 'Místo označeno – kliknutím do plánu ho změníš.' : 'Klikni do plánu a označ místo.';
 }
