@@ -1357,8 +1357,9 @@ document.addEventListener('click', e => {
   e.preventDefault(); openCad(a.dataset.cad, a.dataset.cadname);
 });
 
-/* --- 3D model budovy (IFC / OBJ) se zakresleným vybavením --- */
-const is3dName = n => /\.(ifc|obj)$/i.test(n || '');
+/* --- 3D model budovy (IFC / OBJ / 3D DXF) se zakresleným vybavením a požárními ucpávkami --- */
+// 3D modely: IFC, OBJ a 3D DXF (v názvu „3D“ nebo „drát“, např. export z Leica DISTO nebo drátový model)
+const is3dName = n => /\.(ifc|obj)$/i.test(n || '') || (/\.dxf$/i.test(n || '') && /3d|dr[aá]t|wire/i.test(n || ''));
 const models3d = b => b.soubory.filter(r => is3dName(r.Nazev));
 const eqFileName = m => m.Nazev + '.vybaveni.json';
 async function dlBytes(id) {
@@ -1379,7 +1380,7 @@ async function open3d(b, fileId, focus) {
     box = $('#m3d');
     $('#m3dBack').onclick = () => {
       const w = $('#m3dF').contentWindow;
-      if (w && w.__eqDirty && w.__eqDirty() && !confirm('Zakreslené vybavení není uložené. Opravdu zavřít?')) return;
+      if (w && w.__eqDirty && w.__eqDirty() && !confirm('Zakreslené značky (ucpávky, vybavení) nejsou uložené. Opravdu zavřít?')) return;
       box.style.display = 'none'; $('#m3dF').src = 'about:blank';
     };
   }
@@ -1408,7 +1409,7 @@ addEventListener('message', async e => {
     const json = JSON.stringify({ model: m.Nazev, modelId: m.Soubor_ID, saved: new Date().toISOString(), markers: e.data.markers });
     const data = btoa(unescape(encodeURIComponent(json)));
     const old = b.soubory.filter(r => r.Nazev === eqFileName(m));
-    const d = await apiPost({ action: 'upload', budova: b.id, oblast: 'soubory', name: eqFileName(m), popis: 'Zakreslené vybavení ve 3D modelu', newId: newId(), data });
+    const d = await apiPost({ action: 'upload', budova: b.id, oblast: 'soubory', name: eqFileName(m), popis: 'Zakreslené značky (ucpávky, vybavení) ve 3D modelu', newId: newId(), data });
     if (!RAW.tables.soubory.some(x => x.Soubor_ID === d.row.Soubor_ID)) RAW.tables.soubory.push(d.row);
     for (const r of old) { try { await apiPost({ action: 'remove', id: r.Soubor_ID }); } catch (x) {} RAW.tables.soubory = RAW.tables.soubory.filter(q => q.Soubor_ID !== r.Soubor_ID); }
     DB = build(RAW); lsSet(LS_DATA, JSON.stringify(RAW));

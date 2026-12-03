@@ -86,6 +86,19 @@ li.closed>ul{display:none}
 #labels.names .mk b,.mk:hover b,.mk.sel b{display:block}.mk.sel i{outline:3px solid var(--o);outline-offset:2px}
 .eqhint{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:5;background:var(--o);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:600;display:none;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .eqhint.on{display:flex}
+#eqHintT{min-width:280px}
+.eqhint input{width:80px;padding:4px 6px;border:0;border-radius:6px;font:inherit;color:#222}
+.vpanel{position:absolute;left:10px;top:10px;z-index:6;background:#fff;border:1px solid var(--line,#dfe5e1);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:10px 12px;font-size:13px;display:none;min-width:210px}
+.vpanel.on{display:block}
+.vpanel h4{margin:0 0 6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.vpanel label{display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer}
+.vpanel .vb{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:4px 0 10px}
+.vpanel .vb button{padding:6px 4px;font-size:12px}
+.node .eye{width:20px;flex:none;text-align:center;font-size:12px;opacity:.75;cursor:pointer;border-radius:4px}
+.node .eye:hover{background:var(--soft)}.node .eye.off{opacity:.25;filter:grayscale(1)}
+.node.hid .nm{opacity:.45;text-decoration:line-through}
+.mk.k-p i{border-color:#c62828;background:#ffebee}.mk.k-q i{border-color:#6b746f;background:#f1f3f2}
+.eqbox .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #viewer.placing canvas{cursor:copy}
 .eqmodal{position:fixed;inset:0;z-index:80;background:rgba(18,28,23,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .eqmodal[hidden]{display:none}
@@ -121,10 +134,12 @@ li.closed>ul{display:none}
   <button class="btn mob" id="treeBtn" disabled>☰ Strom</button>
   <button class="btn mob" id="propsBtn" disabled>ℹ Vlastnosti</button>
   <button class="btn" id="measBtn" disabled title="Klikni na dva body modelu – změří vzdálenost (přichytává se k rohům)">📏 Vzdálenost</button>
+  <button class="btn" id="viewBtn" disabled title="Pohledy, body, skrývání hladin">👁 Zobrazení</button>
   <button class="btn" id="dimBtn" disabled title="Zobrazí rozměry vybraného prvku, nebo celého modelu">📐 Rozměry</button>
-  <button class="btn" id="eqBtn" disabled title="Klikni do modelu a umísti hasicí přístroj nebo jiné vybavení">🧯 Zakreslit vybavení</button>
-  <button class="btn" id="eqExport" disabled title="Stáhnout seznam vybavení (CSV pro Excel/Tabulky)">⬇ Vybavení CSV</button>
-  <button class="btn save3" id="eqSave" style="display:none" title="Uložit zakreslené vybavení ke 3D modelu ve Správě budov">💾 Uložit do Správy budov</button>
+  <button class="btn" id="eqBtn" disabled title="Zakreslí značku (požární ucpávka, hasicí přístroj…): shora poloha, z boku výška">📍 Zakreslit značku</button>
+  <button class="btn" id="eqDxf" style="display:none" title="Stáhnout DXF doplněné o značky (hladiny UCPAVKY a VYBAVENI)">⬇ DXF se značkami</button>
+  <button class="btn" id="eqExport" disabled title="Stáhnout seznam vybavení (CSV pro Excel/Tabulky)">⬇ Značky CSV</button>
+  <button class="btn save3" id="eqSave" style="display:none" title="Uložit zakreslené značky (ucpávky, vybavení) k 3D modelu ve Správě budov">💾 Uložit do Správy budov</button>
   <button class="btn" id="saveBtn" disabled title="Uloží IFC se změněnými názvy prvků" style="display:none">⬇ Uložit IFC</button>
   <button class="btn" id="bgBtn">◐ Pozadí</button>
   <input type="file" id="file" accept=".ifc,.obj,.mtl,.jpg,.jpeg,.png,.dxf" multiple hidden>
@@ -145,7 +160,18 @@ li.closed>ul{display:none}
       </div>
     </div>
     <div id="labels"></div>
-    <div class="eqhint" id="eqHint">Klikni do modelu na místo, kde vybavení je. <button class="btn sm" id="eqStop">Hotovo</button></div>
+    <div class="eqhint" id="eqHint"><span id="eqHintT">Klikni do modelu na místo, kde vybavení je.</span><span id="eqHZ" style="display:none;align-items:center;gap:6px">výška <input id="eqHVal" type="number" step="0.01"> m <button class="btn sm" id="eqHOk">OK</button></span> <button class="btn sm" id="eqStop">Hotovo</button></div>
+    <div class="vpanel" id="vpanel">
+      <h4>Pohled</h4>
+      <div class="vb"><button class="btn" data-view="top">⬇ Shora</button><button class="btn" data-view="front">⬅ Zepředu</button><button class="btn" data-view="side">➡ Zboku</button><button class="btn" data-view="iso">🧊 3D</button></div>
+      <h4>Zobrazit</h4>
+      <label><input type="checkbox" id="vPts"> Body (rohy) – přichytávání funguje i skryté</label>
+      <label><input type="checkbox" id="vNames"> Popisky značek</label>
+      <label><input type="checkbox" id="vMk" checked> Značky / vybavení</label>
+      <h4 style="margin-top:8px">Hladiny / prvky</h4>
+      <div style="font-size:12px;color:var(--muted)">Kliknutím na 👁 ve stromu prvek skryješ.</div>
+      <div class="vb" style="margin-top:6px"><button class="btn" id="vAllOn">Zobrazit vše</button><button class="btn" id="vAllOff">Skrýt vše</button></div>
+    </div>
     <div class="mpanel" id="mpanel"><div class="mh"><b>Měření vzdálenosti</b><button class="btn sm" id="measClear">Smazat</button><button class="mx" id="measClose" title="Ukončit">✕</button></div><div id="mout">Klikni na první bod.</div></div>
     <div class="busy" id="busy"><div class="spin"></div><div id="busyText">Načítám…</div></div>
   </div>
@@ -217,7 +243,7 @@ function clearModel() {
   modelGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   modelGroup.clear(); meshesById.clear(); childrenOf.clear(); parentOf.clear(); eqClearAll();
   if (modelID !== null) { try { ifc.CloseModel(modelID); } catch (e) {} modelID = null; }
-  objInfo = null; clearMeasure(); clearDims(); renames.clear(); removeLabels(dxfLabels); dxfLabels = [];
+  objInfo = null; clearMeasure(); clearDims(); renames.clear(); removeLabels(dxfLabels); dxfLabels = []; DXF_SRC = null; plCancel();
 }
 
 async function openFiles(list) {
@@ -231,7 +257,8 @@ async function openFiles(list) {
 
 function modelLoaded(label) {
   loadRenames(label);
-  for (const b of ['measBtn', 'dimBtn', 'eqBtn', 'eqExport']) $(b).disabled = false;
+  for (const b of ['measBtn', 'dimBtn', 'eqBtn', 'eqExport', 'viewBtn']) $(b).disabled = false;
+  addEyes(); applyPts();
   eqLoad(label);
   $('saveBtn').style.display = objInfo ? 'none' : ''; $('saveBtn').disabled = true;
   $('empty').style.display = 'none';
@@ -328,12 +355,14 @@ function parseDxf(text) {
   flush();
   return { units, blocks, ents };
 }
+let DXF_SRC = null;
 async function openDxf(file) {
   busy(true, 'Čtu DXF…');
   try {
     clearModel();
     await new Promise(r => setTimeout(r, 30));
-    const D = parseDxf(await file.text());
+    const raw = await file.text(); DXF_SRC = { text: raw, name: file.name };
+    const D = parseDxf(raw);
     const k = DXF_UNITS[D.units] || 1;
     const layers = new Map();   // vrstva → { segs:[], pts:[], faces:[], color }
     const texts = [];
@@ -419,19 +448,22 @@ async function openDxf(file) {
     objInfo = new Map();
     let next = 1, nSeg = 0, nPt = 0;
     const tree = { expressID: 0, name: file.name, children: [] };
-    const add = (obj, name, kind, geo) => {
-      const id = next++; obj.userData.id = id; obj.userData.mat = obj.material; modelGroup.add(obj); meshesById.set(id, [obj]);
-      geo.computeBoundingBox(); const sz = geo.boundingBox.getSize(new THREE.Vector3());
-      objInfo.set(id, { name, kind, verts: geo.attributes.position.count, tris: kind === 'Plochy' ? geo.attributes.position.count / 3 : 0, size: sz, mats: [] });
-      tree.children.push({ expressID: id, name });
-    };
+    let LO = [];
+    const add = (obj, name, kind, geo) => { obj.userData.mat = obj.material; LO.push(obj); };
     for (const [name, o] of layers) {
+      LO = [];
       const c = new THREE.Color(o.color && o.color < 10 && o.color !== 7 ? ACI[o.color] : 0x00532a);
       if (o.faces.length) { const geo = new THREE.BufferGeometry().setFromPoints(o.faces); geo.computeVertexNormals(); add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xc8cdc9, side: THREE.DoubleSide, transparent: true, opacity: .85 })), 'Vrstva ' + name + ' – plochy', 'Plochy', geo); }
       if (o.segs.length) { const geo = new THREE.BufferGeometry().setFromPoints(o.segs); add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: c })), 'Vrstva ' + name + ' – čáry', 'Čáry', geo); nSeg += o.segs.length / 2; }
       // body = unikátní vrcholy, aby šlo měřit mezi změřenými body
       const uniq = new Map(); o.pts.forEach(p => uniq.set(p.toArray().map(n => n.toFixed(4)).join(), p));
-      if (uniq.size) { const geo = new THREE.BufferGeometry().setFromPoints([...uniq.values()]); add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf27d00, size: uniq.size > 300 ? 3 : 7, sizeAttenuation: false })), 'Vrstva ' + name + ' – body', 'Body', geo); nPt += uniq.size; }
+      if (uniq.size) { const geo = new THREE.BufferGeometry().setFromPoints([...uniq.values()]); add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf27d00, size: uniq.size > 300 ? 4 : 7, sizeAttenuation: false })), 'Vrstva ' + name + ' – body', 'Body', geo); nPt += uniq.size; }
+      if (!LO.length) continue;
+      const id = next++; LO.forEach(m => { m.userData.id = id; modelGroup.add(m); }); meshesById.set(id, LO);
+      const bb = new THREE.Box3(); LO.forEach(m => bb.expandByObject(m));
+      const ln = LO.filter(m => m.isLine).reduce((a, m) => a + m.geometry.attributes.position.count / 2, 0), pt = LO.filter(m => m.isPoints).reduce((a, m) => a + m.geometry.attributes.position.count, 0);
+      objInfo.set(id, { name: 'Hladina ' + name, kind: 'Hladina DXF', verts: pt, tris: ln, size: bb.getSize(new THREE.Vector3()), mats: [] });
+      tree.children.push({ expressID: id, name: 'Hladina ' + name });
     }
     childrenOf.set(0, tree); tree.children.forEach(c => childrenOf.set(c.expressID, c));
     $('tree').innerHTML = `<ul><li><div class="node" data-id="0"><span class="tw">▾</span><span class="nm">${esc(file.name)}</span> <span class="ty">DXF 3D</span></div><ul>` +
@@ -455,6 +487,11 @@ function showObjProps(id) {
     return;
   }
   const i = objInfo.get(id); if (!i) return;
+  if (i.kind === 'Hladina DXF') {
+    $('props').innerHTML = `<div class="ptitle"><b>${esc(i.name)}</b><span>DXF 3D</span></div>` +
+      table('Hladina', [['Čar', Math.round(i.tris)], ['Bodů (rohů)', i.verts], ['Rozměr X', fmtM(i.size.x)], ['Rozměr Y (výška)', fmtM(i.size.y)], ['Rozměr Z', fmtM(i.size.z)]]);
+    return;
+  }
   $('props').innerHTML = `<div class="ptitle"><b>${esc(i.name)}</b><span>${i.kind} · #${id}</span></div>` +
     table('Geometrie', [['Vrcholů', i.verts], ['Trojúhelníků', Math.round(i.tris)], ['Rozměr X', fmtM(i.size.x)], ['Rozměr Y', fmtM(i.size.y)], ['Rozměr Z', fmtM(i.size.z)]]) +
     (i.mats.length ? table('Materiály', i.mats.map((n, k) => [String(k + 1), n])) : '');
@@ -575,6 +612,13 @@ async function buildTree() {
 }
 
 $('tree').addEventListener('click', e => {
+  if (e.target.classList.contains('eye')) {
+    e.stopPropagation();
+    const n = e.target.closest('.node'), on = e.target.classList.contains('off');
+    const ids = []; if (n.dataset.group) n.parentElement._ids.forEach(id => collectIds(id, ids)); else collectIds(+n.dataset.id, ids);
+    setVis(ids, on, n.parentElement);
+    return;
+  }
   const n = e.target.closest('.node'); if (!n) return;
   const li = n.parentElement;
   if (e.target.classList.contains('tw') && li.querySelector('ul')) { toggle(li); return; }
@@ -588,6 +632,13 @@ $('tree').addEventListener('click', e => {
   select(ids, id, n, true);
   if (innerWidth <= 860) $('treePanel').classList.remove('open');
 });
+function addEyes() {
+  $('tree').querySelectorAll('.node').forEach(n => { if (!n.querySelector('.eye') && (n.dataset.id || n.dataset.group)) n.insertAdjacentHTML('afterbegin', '<span class="eye" title="Skrýt / zobrazit">👁</span>'); });
+}
+function setVis(ids, on, li) {
+  ids.forEach(id => (meshesById.get(id) || []).forEach(m => { m.visible = on; }));
+  (li ? li.querySelectorAll('.node') : []).forEach(x => { const ey = x.querySelector('.eye'); if (ey) ey.classList.toggle('off', !on); x.classList.toggle('hid', !on); });
+}
 function toggle(li) { li.classList.toggle('closed'); const tw = li.querySelector(':scope>.node>.tw'); if (tw) tw.textContent = li.classList.contains('closed') ? '▸' : '▾'; }
 function collectIds(id, out) { out.push(id); const n = childrenOf.get(id); if (n && n.children) n.children.forEach(c => collectIds(c.expressID, out)); }
 
@@ -614,9 +665,10 @@ renderer.domElement.addEventListener('pointerup', e => {
   // čáry a body (3D DXF) se zasahují v toleranci podle vzdálenosti kamery
   const tol = camera.position.distanceTo(controls.target) * 0.012;
   ray.params.Line.threshold = tol; ray.params.Points.threshold = tol;
-  const hit = ray.intersectObjects(modelGroup.children, false).filter(h => h.object.visible).sort((a, b) => (a.object.isPoints ? -1 : 0) - (b.object.isPoints ? -1 : 0) || a.distance - b.distance)[0];
+  const allHits = ray.intersectObjects(modelGroup.children, false).filter(h => h.object.visible); LASTHITS = allHits;
+  const hit = allHits.slice().sort((a, b) => (a.object.isPoints ? -1 : 0) - (b.object.isPoints ? -1 : 0) || a.distance - b.distance)[0];
   if (measuring) { if (hit) measurePoint(hit, e); return; }
-  if (placing) { if (hit) eqPlace(hit); return; }
+  if (placing) { plClick(hit, e); return; }
   if (!hit) { clearSel(); $('props').innerHTML = '<div class="hint">Klikni na prvek v modelu nebo ve stromu.</div>'; return; }
   const id = hit.object.userData.id;
   select([id], id, null);
@@ -832,10 +884,12 @@ $('saveBtn').onclick = () => {
 
 
 /* ── vybavení: ruční zákres hasicích přístrojů a dalšího vybavení ── */
-const EQK = [['h', '🧯', 'Hasicí přístroj'], ['y', '🚒', 'Hydrant'], ['l', '⛑️', 'Lékárnička'], ['u', '🚰', 'Hlavní uzávěr vody'], ['g', '🔥', 'Hlavní uzávěr plynu'],
+const EQK = [['p', '🧱', 'Požární ucpávka'], ['q', '🕳️', 'Prostup bez ucpávky'], ['h', '🧯', 'Hasicí přístroj'], ['y', '🚒', 'Hydrant'], ['l', '⛑️', 'Lékárnička'], ['u', '🚰', 'Hlavní uzávěr vody'], ['g', '🔥', 'Hlavní uzávěr plynu'],
   ['e', '⚡', 'Rozvaděč / hlavní vypínač'], ['a', '🔔', 'Hlásič požáru / tlačítko'], ['x', '🚪', 'Únikový východ'], ['v', '🧰', 'Jiné vybavení']];
 const eqKind = k => EQK.find(x => x[0] === k) || EQK[EQK.length - 1];
 $('eqKind').innerHTML = EQK.map(k => `<option value="${k[0]}">${k[1]} ${k[2]}</option>`).join('');
+let EQ_LASTK = 'p';
+$('eqKind').addEventListener('change', () => { $('eqFire').style.display = /[pq]/.test($('eqKind').value) ? '' : 'none'; });
 let EQ = [], eqKey = '', placing = false, eqEdit = null, eqPending = null, eqDirty = false;
 let EXT = null;   // napojení ze Správy budov: { links:[{id,name,kind}], canSave }
 function eqLoad(label) {
@@ -852,6 +906,7 @@ function storeyOf(id) {
   return '';
 }
 function eqRender() {
+  $('eqDxf').style.display = DXF_SRC && EQ.length ? '' : 'none';
   EQ.forEach(m => { if (m._lbl) removeLabels([m._lbl]); });
   EQ.forEach((m, i) => {
     const k = eqKind(m.k);
@@ -864,7 +919,7 @@ function eqRender() {
   // seznam ve stromu
   let box = $('eqList');
   if (!box) { box = document.createElement('div'); box.id = 'eqList'; box.className = 'eqlist'; $('tree').before(box); }
-  box.innerHTML = EQ.length ? `<div class="node" style="font-weight:700;margin:2px 6px 0">🧯 Zakreslené vybavení (${EQ.length})</div><ul style="list-style:none;margin:0 0 8px;padding:0 6px">` +
+  box.innerHTML = EQ.length ? `<div class="node" style="font-weight:700;margin:2px 6px 0">📍 Zakreslené značky (${EQ.length})</div><ul style="list-style:none;margin:0 0 8px;padding:0 6px">` +
     EQ.map((m, i) => `<li><div class="node" data-eq="${i}"><span class="ic">${eqKind(m.k)[1]}</span><span class="nm">${esc(m.name)}</span> <span class="ty">${esc(m.storey || '')}</span></div></li>`).join('') + '</ul>' : '';
   box.querySelectorAll('[data-eq]').forEach(n => n.onclick = () => { const m = EQ[+n.dataset.eq]; eqFocus(m); eqOpen(+n.dataset.eq); });
 }
@@ -872,8 +927,8 @@ function eqFocus(m) {
   const p = new THREE.Vector3(m.x, m.y, m.z), dir = camera.position.clone().sub(controls.target);
   const d = Math.min(dir.length(), 8); controls.target.copy(p); camera.position.copy(p).add(dir.setLength(d));
 }
-function eqStartPlace() { if (measuring) stopMeasure(); placing = true; viewerEl.classList.add('placing'); $('eqHint').classList.add('on'); $('eqBtn').classList.add('on'); }
-function eqStopPlace() { placing = false; viewerEl.classList.remove('placing'); $('eqHint').classList.remove('on'); $('eqBtn').classList.remove('on'); }
+function eqStartPlace() { if (measuring) stopMeasure(); placing = true; viewerEl.classList.add('placing'); $('eqHint').classList.add('on'); $('eqBtn').classList.add('on'); plStart(); }
+function eqStopPlace() { placing = false; plCancel(); viewerEl.classList.remove('placing'); $('eqHint').classList.remove('on'); $('eqBtn').classList.remove('on'); }
 function eqPlace(hit) {
   // značka kousek před povrch, ať není schovaná ve stěně
   const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
@@ -882,7 +937,9 @@ function eqPlace(hit) {
   eqOpen(-1);
 }
 function eqOpen(i) {
-  eqEdit = i; const m = i >= 0 ? EQ[i] : { k: 'h', name: '', note: '', link: '', ...eqPending };
+  eqEdit = i; const m = i >= 0 ? EQ[i] : { k: EQ_LASTK, name: '', note: '', link: '', ...eqPending };
+  $('eqEI').value = m.ei || ''; $('eqPr').value = m.pr || ''; $('eqSys').value = m.sys || ''; $('eqSt').value = m.st || '';
+  $('eqFire').style.display = /[pq]/.test(m.k) ? '' : 'none';
   $('eqTitle').textContent = i >= 0 ? 'Upravit vybavení' : 'Nové vybavení';
   $('eqKind').value = m.k; $('eqName').value = m.name; $('eqNote').value = m.note || '';
   $('eqLinkL').style.display = EXT && EXT.links && EXT.links.length ? '' : 'none';
@@ -896,17 +953,21 @@ $('eqLink').onchange = () => { const z = EXT.links.find(x => x.id === $('eqLink'
 $('eqForm').onsubmit = e => {
   e.preventDefault();
   const v = { k: $('eqKind').value, name: $('eqName').value.trim(), note: $('eqNote').value.trim(), link: $('eqLink').value || '' };
+  if (/[pq]/.test(v.k)) Object.assign(v, { ei: $('eqEI').value, pr: $('eqPr').value, sys: $('eqSys').value.trim(), st: $('eqSt').value });
+  EQ_LASTK = v.k;
   if (eqEdit >= 0) Object.assign(EQ[eqEdit], v); else EQ.push({ ...eqPending, ...v, id: Math.random().toString(36).slice(2, 10) });
   $('eqModal').hidden = true; eqStore(); eqRender();
+  if (placing) { if (PL.again) plStart(); else { PL.step = 1; plHint('Klikni na další místo (shora poloha, nebo rovnou na plochu modelu).'); } }
 };
-$('eqCancel').onclick = () => { $('eqModal').hidden = true; };
+$('eqCancel').onclick = () => { $('eqModal').hidden = true; if (placing) { if (PL.again) plStart(); else PL.step = 1; } };
 $('eqDel').onclick = () => { if (!confirm('Smazat „' + EQ[eqEdit].name + '“?')) return; removeLabels([EQ[eqEdit]._lbl]); EQ.splice(eqEdit, 1); $('eqModal').hidden = true; eqStore(); eqRender(); };
 $('eqBtn').onclick = () => placing ? eqStopPlace() : eqStartPlace();
+$('eqDxf').onclick = dxfWithMarkers;
 $('eqStop').onclick = eqStopPlace;
 $('eqExport').onclick = () => {
-  const head = ['Druh', 'Nazev', 'Podlazi', 'Poznamka', 'X', 'Y_vyska', 'Z', 'Propojeno_ID'];
+  const head = ['Druh', 'Nazev', 'Podlazi', 'Pozarni_odolnost', 'Prostup', 'System', 'Stav', 'Poznamka', 'X', 'Y_vyska', 'Z', 'Propojeno_ID'];
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const rows = EQ.map(m => [eqKind(m.k)[2], m.name, m.storey, m.note, m.x, m.y, m.z, m.link].map(q).join(';'));
+  const rows = EQ.map(m => [eqKind(m.k)[2], m.name, m.storey, m.ei, m.pr, m.sys, m.st, m.note, m.x, m.y, m.z, m.link].map(q).join(';'));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + [head.join(';'), ...rows].join('\r\n')], { type: 'text/csv' }));
   a.download = 'vybaveni-' + ($('fileName').textContent.split(' · ')[0] || 'model') + '.csv'; a.click();
@@ -915,6 +976,130 @@ $('eqSave').onclick = () => {
   $('eqSave').disabled = true;
   parent.postMessage({ type: 'ps-3d-save', markers: EQ.map(({ _lbl, ...m }) => m) }, location.origin);
 };
+
+/* ── zobrazení: pohledy, body, značky ── */
+let showPts = false;
+function applyPts() { modelGroup.traverse(o => { if (o.isPoints) { o.userData.mat.visible = showPts; if (o.material !== o.userData.mat) o.material.visible = showPts; } }); }
+$('vPts').onchange = e => { showPts = e.target.checked; applyPts(); };
+$('vNames').onchange = e => $('labels').classList.toggle('names', e.target.checked);
+$('vMk').onchange = e => EQ.forEach(m => m._lbl && (m._lbl.el.style.display = e.target.checked ? '' : 'none'));
+$('viewBtn').onclick = () => { $('vpanel').classList.toggle('on'); $('viewBtn').classList.toggle('on', $('vpanel').classList.contains('on')); };
+$('vAllOn').onclick = () => setVis([...meshesById.keys()], true, $('tree'));
+$('vAllOff').onclick = () => setVis([...meshesById.keys()], false, $('tree'));
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+const VIEWDIR = { top: [0, 1, 0.0001], front: [1, 0.0001, 0], side: [0, 0.0001, 1], iso: [1, 0.7, 1] };
+function setView(v, center, size) {
+  const box = new THREE.Box3();
+  modelGroup.children.forEach(o => { if (o.visible) box.expandByObject(o); });
+  if (box.isEmpty()) box.setFromObject(modelGroup);
+  if (box.isEmpty()) return;
+  const c = center || box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const dir = new THREE.Vector3(...VIEWDIR[v]).normalize();
+  // velikost potřebná pro daný směr pohledu
+  const span = size || (v === 'top' ? Math.max(sz.x, sz.z) : v === 'front' ? Math.max(sz.z, sz.y * 2) : v === 'side' ? Math.max(sz.x, sz.y * 2) : sz.length());
+  const dist = span / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.1;
+  controls.target.copy(c); camera.position.copy(c).addScaledVector(dir, dist);
+  camera.near = Math.max(dist / 1000, 0.01); camera.far = dist * 100; camera.updateProjectionMatrix();
+}
+
+/* Zákres značky ve dvou krocích: 1) shora poloha, 2) z boku výška */
+let LASTHITS = [];
+const PL = { step: 0, x: 0, z: 0, y0: 0, guide: null, dot: null, ymin: 0, ymax: 1 };
+const guideMat = new THREE.LineBasicMaterial({ color: 0xf27d00, depthTest: false, transparent: true });
+function plCancel() {
+  if (PL.guide) { scene.remove(PL.guide); PL.guide.geometry.dispose(); }
+  if (PL.dot) scene.remove(PL.dot);
+  PL.step = 0; PL.guide = PL.dot = null;
+  const z = $('eqHZ'); if (z) z.style.display = 'none';
+}
+function plHint(t) { $('eqHintT').textContent = t; }
+function plStart() {
+  plCancel(); PL.step = 1;
+  setView('top');
+  plHint(objInfo && [...objInfo.values()].some(i => i.kind !== 'Hladina DXF' && i.tris) ? '1/2 Pohled shora: klikni na místo v půdorysu (nebo rovnou na plochu modelu).' : '1/2 Pohled shora: klikni na místo v půdorysu.');
+}
+function plStep2(p, y0) {
+  const box = new THREE.Box3().setFromObject(modelGroup);
+  PL.step = 2; PL.x = p.x; PL.z = p.z; PL.y0 = y0;
+  PL.ymin = box.min.y; PL.ymax = box.max.y;
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(p.x, box.min.y, p.z), new THREE.Vector3(p.x, box.max.y, p.z)]);
+  PL.guide = new THREE.Line(g, guideMat); PL.guide.renderOrder = 999; scene.add(PL.guide);
+  PL.dot = dot(new THREE.Vector3(p.x, y0, p.z), 0xf27d00); PL.dot.renderOrder = 1000; scene.add(PL.dot);
+  // boční pohled se svislou vodicí čarou uprostřed
+  const sz = box.getSize(new THREE.Vector3());
+  setView(Math.abs(sz.x) < Math.abs(sz.z) ? 'front' : 'side', new THREE.Vector3(p.x, (box.min.y + box.max.y) / 2, p.z), Math.max(sz.y * 2.2, 6));
+  plHint('2/2 Pohled z boku: klikni na výšku na oranžové čáře, nebo ji zadej:');
+  $('eqHZ').style.display = 'inline-flex'; $('eqHVal').value = (+y0).toFixed(2);
+}
+function plHeightFromRay() {
+  // nejbližší bod svislé vodicí čáry k paprsku myši
+  const a = new THREE.Vector3(PL.x, PL.ymin, PL.z), d = new THREE.Vector3(0, 1, 0);
+  const o = ray.ray.origin, r = ray.ray.direction, w = a.clone().sub(o);
+  const b = d.dot(r), dd = d.dot(w), e = r.dot(w), den = 1 - b * b;
+  const t = den > 1e-6 ? (b * e - dd) / den : 0;
+  return Math.min(PL.ymax, Math.max(PL.ymin, PL.ymin + t));
+}
+function plFinish(y) {
+  const p = new THREE.Vector3(PL.x, y, PL.z);
+  plCancel(); PL.again = true;
+  eqPending = { x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), storey: '', on: '' };
+  eqOpen(-1);
+}
+function plClick(hit, e) {
+  if (PL.step === 1) {
+    if (hit && hit.face && !hit.object.isLine) { PL.again = false; PL.step = 0; eqPlace(hit); return; }   // plocha modelu (IFC/OBJ) – rovnou
+    let p;
+    if (hit) {
+      // shora vybrat hranu/roh nejblíž kurzoru na obrazovce (ne nejvýš položenou – jinak by vyhrál hřeben střechy)
+      const r = renderer.domElement.getBoundingClientRect(); let best = null, bd = 1e9;
+      for (const h of LASTHITS) {
+        const q = snap(h, e), sc = q.clone().project(camera);
+        const d = Math.hypot((sc.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - sc.y) / 2 * r.height - (e.clientY - r.top));
+        if (d < bd - 0.5) { bd = d; best = q; }
+      }
+      p = best || snap(hit, e);
+    }
+    else { const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), q = new THREE.Vector3(); if (!ray.ray.intersectPlane(pl, q)) return; p = q; }
+    plStep2(p, 0);   // výška se zadá v dalším kroku, výchozí = podlaha ±0
+    return;
+  }
+  if (PL.step === 2) {
+    let y = plHeightFromRay();
+    if (hit) { const q = snap(hit, e); if (Math.hypot(q.x - PL.x, q.z - PL.z) < 0.4) y = q.y; }
+    plFinish(y);
+  }
+}
+renderer.domElement.addEventListener('pointermove', e => {
+  if (PL.step !== 2 || !PL.dot) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const y = plHeightFromRay(); PL.dot.position.y = y; $('eqHVal').value = y.toFixed(2);
+});
+$('eqHOk').onclick = () => { const v = parseFloat(String($('eqHVal').value).replace(',', '.')); if (isFinite(v) && PL.step === 2) plFinish(v); };
+$('eqHVal').onkeydown = e => { if (e.key === 'Enter') $('eqHOk').click(); };
+
+/* Export značek do DXF (hladina UCPAVKY / VYBAVENI) */
+function dxfWithMarkers() {
+  if (!DXF_SRC) return;
+  const t = DXF_SRC.text, k = DXF_UNITS[parseDxf(t).units] || 1;
+  const i0 = t.search(/\n\s*ENTITIES\s*\r?\n/); if (i0 < 0) { toast('V DXF chybí sekce ENTITIES'); return; }
+  const rest = t.slice(i0), m = rest.search(/\n\s*0\s*\r?\nENDSEC/); if (m < 0) return;
+  const at = i0 + m, nl = t.includes('\r\n') ? '\r\n' : '\n';
+  const out = [];
+  const L = (lay, c, a, b) => out.push('0', 'LINE', '8', lay, '62', c, '10', a[0], '20', a[1], '30', a[2], '11', b[0], '21', b[1], '31', b[2]);
+  EQ.forEach(q => {
+    const X = q.x / k, Y = -q.z / k, Z = q.y / k, s = 0.15 / k, lay = q.k === 'p' || q.k === 'q' ? 'UCPAVKY' : 'VYBAVENI', c = q.k === 'p' ? '1' : q.k === 'q' ? '8' : '3';
+    const f = v => (+v).toFixed(4);
+    out.push('0', 'POINT', '8', lay, '62', c, '10', f(X), '20', f(Y), '30', f(Z));
+    L(lay, c, [f(X - s), f(Y), f(Z)], [f(X + s), f(Y), f(Z)]); L(lay, c, [f(X), f(Y - s), f(Z)], [f(X), f(Y + s), f(Z)]); L(lay, c, [f(X), f(Y), f(Z - s)], [f(X), f(Y), f(Z + s)]);
+    const txt = [eqKind(q.k)[2] + ': ' + q.name, q.ei, q.pr, q.sys, q.st].filter(Boolean).join(' | ').replace(/[\r\n]/g, ' ');
+    out.push('0', 'TEXT', '8', lay, '62', c, '10', f(X + s), '20', f(Y), '30', f(Z + s), '40', f(0.12 / k), '1', txt);
+  });
+  const res = t.slice(0, at) + nl + out.join(nl) + t.slice(at);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([res], { type: 'application/dxf' }));
+  a.download = DXF_SRC.name.replace(/\.dxf$/i, '') + '-znacky.dxf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 
 /* ── ovládání ── */
 $('openBtn').onclick = () => $('file').click();
@@ -937,7 +1122,7 @@ addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data) return;
   const d = e.data;
   if (d.type === 'ps-ifc-file') { EXT = d.ext || null; $('eqSave').style.display = EXT && EXT.canSave ? '' : 'none'; $('eqSave').disabled = true; openFiles(d.files || [d.file]).then(() => { if (EXT && EXT.focus) { const i = EQ.findIndex(m => m.link === EXT.focus); if (i >= 0) { eqFocus(EQ[i]); EQ[i]._lbl.el.classList.add('sel'); } } }); }
-  if (d.type === 'ps-3d-saved') { eqDirty = false; toast(d.ok ? 'Vybavení uloženo do Správy budov ✓' : 'Uložení se nepodařilo: ' + d.error, 5000); if (!d.ok) $('eqSave').disabled = false; }
+  if (d.type === 'ps-3d-saved') { eqDirty = false; toast(d.ok ? 'Značky uloženy do Správy budov ✓' : 'Uložení se nepodařilo: ' + d.error, 5000); if (!d.ok) $('eqSave').disabled = false; }
 });
 addEventListener('beforeunload', e => { if (eqDirty && EXT && EXT.canSave) { e.preventDefault(); e.returnValue = ''; } });
 window.__eqDirty = () => eqDirty && EXT && EXT.canSave;
@@ -950,6 +1135,12 @@ init().catch(e => console.error(e));
     <label>Druh<select id="eqKind"></select></label>
     <label>Název / číslo<input id="eqName" required placeholder="např. HP 12 – chodba u schodiště"></label>
     <label id="eqLinkL">Propojit se záznamem ve Správě budov<select id="eqLink"></select></label>
+    <div id="eqFire" class="two">
+      <label>Požární odolnost<select id="eqEI"><option value="">–</option><option>EI 15</option><option>EI 30</option><option>EI 45</option><option>EI 60</option><option>EI 90</option><option>EI 120</option><option>EI 180</option></select></label>
+      <label>Prostup<select id="eqPr"><option value="">–</option><option>kabely</option><option>kabelový žlab</option><option>potrubí plast</option><option>potrubí kov</option><option>potrubí s izolací</option><option>VZT</option><option>kombinovaný</option><option>jiný</option></select></label>
+      <label>Systém / výrobce<input id="eqSys" placeholder="např. Hilti CP 611A"></label>
+      <label>Stav<select id="eqSt"><option value="">–</option><option>provedeno</option><option>chybí</option><option>k opravě</option><option>zkontrolováno</option></select></label>
+    </div>
     <label>Poznámka<input id="eqNote" placeholder="nepovinné"></label>
     <div class="eqinfo" id="eqInfo"></div>
     <div class="eqacts"><button type="button" class="btn" id="eqDel">🗑 Smazat</button><span style="flex:1"></span><button type="button" class="btn" id="eqCancel">Zrušit</button><button class="btn primary">Uložit</button></div>
