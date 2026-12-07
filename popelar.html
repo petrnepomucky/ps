@@ -115,7 +115,7 @@ kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:3px;bo
         <div class="cols">
           <div>
             <h2>Ranní směna začíná</h2>
-            <p>Seběhni Nerudovou, přeběhni Most Legií, vyběhni Václavák k Muzeu a pokračuj Vinohradskou. Po každé ulici je pauza a další ulice se odemkne.</p>
+            <p>Seběhni Nerudovou, přeběhni Most Legií, vyběhni Václavák k Muzeu a pokračuj Vinohradskou. Každá dokončená ulice se odemkne a příště můžeš začít rovnou z ní.</p>
             <label class="nm" for="name">Jméno popeláře</label>
             <input id="name" maxlength="24" autocomplete="nickname" spellcheck="false">
             <p class="lbl">Začít od ulice</p>
@@ -353,11 +353,7 @@ function checkSeg(force){const{i,lap}=segAt(pS);if(i===curSeg&&!force)return;con
  document.querySelectorAll('.route li').forEach((li,k)=>li.classList.toggle('on',k===i));
  if(force)return;const prev=(i+SEGS.length-1)%SEGS.length;snd(660,.25,'triangle',.06,990);
  fails[prev]=0;unl=Math.max(unl,newLap?SEGS.length-1:i);sv('ps-popelar-fails',fails);sv('ps-popelar-unl',unl);
- for(let k=obs.length-1;k>=0;k--)if(obs[k].s-pS<60){scene.remove(obs[k].g);obs.splice(k,1)}
- state='level';
- $('lvT').textContent=newLap?'Celá trasa hotová!':'Hotovo: '+SEGS[prev].n;
- $('lvP').textContent=newLap?'Prošel jsi celou trasu od Malé Strany až na Vinohrady. Další kolo začíná znovu Nerudovou.':`Další ulice: ${SEGS[i].n} (${SEGS[i].d}). Od teď můžeš začínat i tady.`;
- $('toast').classList.remove('on');$('lS').textContent=score();$('lL').textContent=litter;$('lD').textContent=dist()|0;show('cardLevel')}
+ toast(newLap?'Celá trasa hotová! Znovu Nerudova':(E(i)?'Ulehčeno · ':'Odemčeno · ')+SEGS[i].n)}
 let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1800)}
 const score=()=>Math.floor(dist())+litter*10;
 function updHud(){$('sc').textContent=score();$('lt').textContent=`Odpad ${litter} ks · ${dist()|0} m`+(E(curSeg)?' · ulehčeno':'')}
