@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Popelář: Pražská jízda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hravá arkáda, ale ve firemním kabátě Pražských služeb
+   IDEA: ranní směna popeláře – běh po dlažbě hlavních pražských ulic
+   PICTURE: 3D ulice s fasádami, tramvajemi, popelnicemi a siluetou Hradu
+   COLOUR and TYPE: zelená #009645, oranžová #F27D00, červené pražské cedule; Barlow Condensed
+   LAYOUT: firemní hlavička, pod ní herní plocha přes celou šířku, pak krátká legenda */
+:root{color-scheme:light dark;--g:#009645;--o:#F27D00;--bg:light-dark(#f4f6f3,#101512);--ink:light-dark(#14201a,#e8efe9);--mut:light-dark(#5a6a60,#9fb0a5);--card:light-dark(#fff,#18211c);--line:light-dark(#dfe6e0,#2a362f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Arial Narrow,Arial,sans-serif}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--g);color:#fff;border-bottom:6px solid var(--o);padding:14px max(4vw,16px);display:flex;align-items:center;gap:16px}
+.logo{flex:none;width:52px;height:52px;border-radius:12px;background:#fff;color:var(--g);display:grid;place-items:center;font:800 24px "Barlow Condensed",Arial,sans-serif}
+.top h1{margin:0;font-size:clamp(26px,4vw,38px);line-height:1.05;font-weight:800}
+.top p{margin:2px 0 0;opacity:.9;font-size:15px}
+.info{margin-left:auto;flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:transparent;color:#fff;font-weight:600;font-size:20px}
+</style>
+<header class="top">
+  <div class="logo">PS</div>
+  <div><h1>Popelář: Pražská jízda</h1><p>Uhýbej, přeskakuj, podkluzuj a sbírej odpad v hlavních ulicích Prahy</p></div>
+  <button class="info" id="infoBtn" aria-label="Jak hrát">i</button>
+</header>
+
+<style>
+.wrap{padding:16px max(2vw,8px) 8px;max-width:1240px;margin:auto}
+#stage{position:relative;height:min(72vh,700px);min-height:420px;border-radius:14px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
+ background:linear-gradient(#78b4d6 0%,#b9d7e6 20%,#dce9ec 31%,#dce9ec 100%);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+#sky{position:absolute;left:0;right:0;top:19%;height:12.5%;width:100%;pointer-events:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;inset:12px 12px auto;display:flex;align-items:flex-start;gap:10px;pointer-events:none}
+.score{background:rgba(0,0,0,.55);color:#fff;border-radius:10px;padding:6px 12px;line-height:1.1;font-family:"Barlow Condensed",Arial,sans-serif}
+.score b{display:block;font-size:30px;font-weight:800}
+.score span{font-size:15px;color:#ffc58a}
+.sign{margin:0 auto;background:#c8102e;color:#fff;border:3px solid #fff;outline:2px solid #c8102e;border-radius:4px;padding:3px 14px 5px;text-align:center;font-family:"Barlow Condensed",Arial,sans-serif;box-shadow:0 4px 10px rgba(0,0,0,.25);white-space:nowrap}
+.sign small{display:block;font-size:13px;font-weight:600;opacity:.9}
+.sign span{font-size:clamp(17px,2.6vw,24px);font-weight:800}
+#pause{pointer-events:auto;width:44px;height:44px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff;font-weight:800}
+#mag{position:absolute;left:12px;top:86px;background:var(--o);color:#fff;border-radius:8px;padding:3px 10px;font:600 15px "Barlow Condensed",Arial,sans-serif;display:none}
+#toast{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:.35s;background:var(--g);color:#fff;padding:8px 20px;border-radius:10px;border-bottom:4px solid var(--o);font:800 clamp(20px,3.4vw,32px) "Barlow Condensed",Arial,sans-serif;white-space:nowrap;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,30,18,.45);padding:16px}
+.ov[hidden]{display:none}
+.card{background:var(--card);color:var(--ink);border-radius:16px;max-width:430px;width:100%;padding:22px 24px;text-align:center;border-top:8px solid var(--g);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.card h2{margin:0 0 4px;font-size:clamp(30px,5vw,40px);line-height:1.05;color:var(--g)}
+.card p{margin:6px 0;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.stats div{background:light-dark(#eef6f0,#1f2b24);border-radius:10px;padding:8px 4px}
+.stats b{display:block;font:800 24px "Barlow Condensed",Arial,sans-serif;color:var(--ink)}
+.stats span{font-size:13px;color:var(--mut)}
+.go{border:0;background:var(--o);color:#fff;font:800 22px "Barlow Condensed",Arial,sans-serif;padding:10px 28px;min-height:48px;border-radius:12px;margin-top:8px;box-shadow:0 4px 0 #b55c00}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #b55c00}
+.keys{font-size:14px;color:var(--mut);margin-top:10px}
+kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:3px;border-radius:5px;padding:0 6px;font:600 13px Barlow,Arial,sans-serif;color:var(--ink)}
+.pad{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.pad button{min-height:56px;border:0;border-radius:12px;background:var(--g);color:#fff;font:800 22px "Barlow Condensed",Arial,sans-serif}
+@media (pointer:coarse){.pad{display:grid}}
+@media(max-width:600px){#stage{height:68vh;border-radius:10px}.score b{font-size:24px}#mag{top:74px}}
+</style>
+<main class="wrap">
+  <div id="stage">
+    <svg id="sky" viewBox="0 0 1200 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <g fill="#9db9c6">
+        <path d="M0 120V96h60v-8h40v8h70V84h30v12h90V70h20v-14l6-16 6 16v14h20v26h60V60h8V30l6-18 6 18v30h8v36h18V72l10-6 10 6v24h40V64h12V34l8-22 8 22v30h12v32h120V74h14V50l6-14 6 14v24h14v22h70V40h4l5-22 5 22h4v56h60V80h40v16h80V86h60v34z"/>
+      </g>
+      <g fill="#86a6b5"><path d="M380 120V88h160V58h10V24l8-20 8 20v34h10v30h40V40h6V8l6-8 6 8v32h6v48h110v32z"/></g>
+    </svg>
+    <div class="hud">
+      <div class="score"><b id="sc">0</b><span id="lt">Odpad 0 ks · 0 m</span></div>
+      <div class="sign"><small id="dis">Praha 1</small><span id="str">Václavské náměstí</span></div>
+      <button id="pause" aria-label="Pauza">II</button>
+    </div>
+    <div id="mag">Magnet na odpad</div>
+    <div id="toast"></div>
+    <div class="ov" id="ov">
+      <div class="card" id="cardStart">
+        <h2>Ranní směna začíná</h2>
+        <p>Proběhni Prahou, sbírej rozházený odpad a nenaraž do popelnic, zábran ani tramvají.</p>
+        <button class="go" id="startBtn">Začít směnu</button>
+        <div class="keys"><kbd>←</kbd> <kbd>→</kbd> pruh · <kbd>↑</kbd> skok · <kbd>↓</kbd> skluz · na mobilu přejeď prstem</div>
+        <p id="bestStart" style="font-size:14px"></p>
+      </div>
+      <div class="card" id="cardOver" hidden>
+        <h2>Konec směny!</h2>
+        <p id="why">Narazil jsi.</p>
+        <div class="stats">
+          <div><b id="oS">0</b><span>body</span></div>
+          <div><b id="oL">0</b><span>odpadu (ks)</span></div>
+          <div><b id="oD">0</b><span>metrů</span></div>
+        </div>
+        <p id="oB"></p>
+        <button class="go" id="againBtn">Další směna</button>
+      </div>
+      <div class="card" id="cardPause" hidden>
+        <h2>Pauza na svačinu</h2>
+        <p>Odpad počká. Tramvaje taky.</p>
+        <button class="go" id="resumeBtn">Pokračovat</button>
+      </div>
+    </div>
+  </div>
+  <div class="pad" aria-label="Ovládání">
+    <button data-k="left" aria-label="Doleva">◀</button><button data-k="jump" aria-label="Skok">▲</button><button data-k="slide" aria-label="Skluz">▼</button><button data-k="right" aria-label="Doprava">▶</button>
+  </div>
+</main>
+
+<style>
+.legend{max-width:1240px;margin:auto;padding:8px max(2vw,8px) 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.legend div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.legend i{flex:none;width:18px;height:18px;border-radius:5px;margin-top:4px}
+.legend b{display:block;font:800 19px "Barlow Condensed",Arial,sans-serif}
+.legend span{font-size:15px;color:var(--mut)}
+</style>
+<section class="legend" id="help">
+  <div><i style="background:#1f5e3a"></i><p style="margin:0"><b>Popelnice a pytle</b><span>Nízké – přeskoč je (↑), nebo uhni do jiného pruhu.</span></p></div>
+  <div><i style="background:#f2c500"></i><p style="margin:0"><b>Zvony na tříděný odpad</b><span>Vyšší – skok musí být přesný, jistější je uhnout.</span></p></div>
+  <div><i style="background:repeating-linear-gradient(45deg,#d01f2f 0 5px,#fff 5px 10px)"></i><p style="margin:0"><b>Zábrana „Pozor“</b><span>Nedá se přeskočit – podklouzni pod ní (↓).</span></p></div>
+  <div><i style="background:#c8102e"></i><p style="margin:0"><b>Tramvaj</b><span>Celý pruh je zablokovaný. Některé ti jedou naproti.</span></p></div>
+  <div><i style="background:var(--o)"></i><p style="margin:0"><b>Odpad a magnet</b><span>Plechovka, láhev, papír = 10 bodů. Červený magnet stahuje odpad 8 s.</span></p></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage');
+const STREETS=[
+ {n:'Václavské náměstí',d:'Praha 1',c:[0xe9dcc0,0xd8c39d,0xf1e8d6,0xcdb99a,0xe4cfae]},
+ {n:'Na Příkopě',d:'Praha 1',c:[0xf0d7cf,0xe7c3b4,0xf4e9de,0xd9b7a6,0xeedfc8]},
+ {n:'Národní',d:'Praha 1',c:[0xe2dccd,0xc9cfc4,0xefe6cf,0xd4c7a8,0xbfc8c9]},
+ {n:'Nerudova',d:'Praha 1',c:[0xf2d98a,0xe9c46a,0xf5e3b3,0xe7b98a,0xf0cfa0]},
+ {n:'Vinohradská',d:'Praha 2',c:[0xd9e1d2,0xe8dfc8,0xcfd8de,0xe3cfc3,0xf0e9da]},
+ {n:'Sokolovská',d:'Praha 8',c:[0xdcd6ce,0xc6c2bb,0xe6e0d4,0xd7cbb5,0xbfb9b0]},
+ {n:'Pod Šancemi',d:'Praha 9',c:[0xd7e3d8,0xe8e3d6,0xcdd6cf,0xf1ede3,0xc3cec6]}
+];
+const LANES=[-2.2,0,2.2];
+let best=0;try{best=+localStorage.getItem('ps-popelar-best')||0}catch(e){}
+
+// renderer
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.setClearColor(0x000000,0);
+stage.insertBefore(renderer.domElement,stage.querySelector('.hud'));
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0xdce9ec,55,165);
+const cam=new THREE.PerspectiveCamera(60,1,.1,260);
+cam.position.set(0,4.5,7.5);cam.lookAt(0,1,-8);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8070,.75));
+const sun=new THREE.DirectionalLight(0xfff2dc,.75);sun.position.set(-6,12,4);scene.add(sun);
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<0.8?72:60;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+
+// textures
+function cv(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
+const roadTex=cv(256,256,(x,w,h)=>{x.fillStyle='#6e6a66';x.fillRect(0,0,w,h);
+ for(let r=0;r<16;r++)for(let c=0;c<16;c++){const g=95+Math.random()*40|0;x.fillStyle=`rgb(${g},${g-4},${g-8})`;x.fillRect(c*16+1+(r%2)*8,r*16+1,14,14)}
+ for(const L of LANES){const u=(L+4)/8*w;x.fillStyle='#3c3a38';x.fillRect(u-24,0,8,h);x.fillRect(u+16,0,8,h);x.fillStyle='#b9b6b0';x.fillRect(u-22,0,3,h);x.fillRect(u+18,0,3,h)}});
+roadTex.repeat.set(1,44);
+const walkTex=cv(128,128,(x,w,h)=>{x.fillStyle='#d8d4cc';x.fillRect(0,0,w,h);for(let i=0;i<220;i++){const g=Math.random()<.35?120:210+Math.random()*30|0;x.fillStyle=`rgb(${g},${g},${g-6})`;x.fillRect(Math.random()*w|0,Math.random()*h|0,6,6)}});
+walkTex.repeat.set(6,55);
+const facade=cv(64,64,(x)=>{x.fillStyle='#fff';x.fillRect(0,0,64,64);x.fillStyle='#e8e2d8';x.fillRect(14,10,36,44);x.fillStyle='#3b4a54';x.fillRect(18,14,28,36);x.fillStyle='#fff';x.fillRect(31,14,2,36);x.fillRect(18,30,28,2);x.fillStyle='#cfc6b8';x.fillRect(12,54,40,4);x.fillRect(12,6,40,3)});
+const stripes=cv(128,32,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);x.fillStyle='#d01f2f';for(let i=-2;i<10;i++){x.beginPath();x.moveTo(i*16,h);x.lineTo(i*16+8,h);x.lineTo(i*16+24,0);x.lineTo(i*16+16,0);x.fill()}});
+
+// ground
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(30,240),new THREE.MeshLambertMaterial({map:walkTex}));
+ground.rotation.x=-Math.PI/2;ground.position.z=-100;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(8,240),new THREE.MeshLambertMaterial({map:roadTex}));
+road.rotation.x=-Math.PI/2;road.position.set(0,.01,-100);scene.add(road);
+const curbM=new THREE.MeshLambertMaterial({color:0x9a958c});
+for(const s of[-1,1]){const c=new THREE.Mesh(new THREE.BoxGeometry(.25,.15,240),curbM);c.position.set(s*4.05,.07,-100);scene.add(c)}
+
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const box=(w,h,d,m,x=0,y=0,z=0,p)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(p)p.add(o);return o};
+
+// player
+const mats={g:M(0x009645),o:M(0xF27D00),s:M(0xdfe6e3),skin:M(0xf0c8a0),pant:M(0x24372b),boot:M(0x1d1d1d)};
+const player=new THREE.Group();scene.add(player);
+const body=new THREE.Group();player.add(body);
+const mkLimb=(x,y,len,m,end)=>{const g=new THREE.Group();g.position.set(x,y,0);box(.22,len,.24,m,0,-len/2,0,g);box(.24,.16,.3,end,0,-len,-.03,g);body.add(g);return g};
+const legL=mkLimb(-.17,.82,.74,mats.pant,mats.boot),legR=mkLimb(.17,.82,.74,mats.pant,mats.boot);
+box(.66,.78,.4,mats.g,0,1.2,0,body);
+box(.68,.2,.42,mats.o,0,1.0,0,body);box(.68,.2,.42,mats.o,0,1.36,0,body);
+box(.69,.05,.43,mats.s,0,1.0,0,body);box(.69,.05,.43,mats.s,0,1.36,0,body);
+const armL=mkLimb(-.45,1.56,.62,mats.g,mats.o),armR=mkLimb(.45,1.56,.62,mats.g,mats.o);
+box(.36,.36,.36,mats.skin,0,1.82,0,body);
+box(.4,.12,.4,mats.g,0,2.04,0,body);box(.38,.04,.2,mats.o,0,1.99,-.26,body);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.55,20),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28}));
+shadow.rotation.x=-Math.PI/2;shadow.position.y=.02;scene.add(shadow);
+
+// obstacles
+const OM={bin:M(0x1f5e3a),lid:M(0x202020),bag:M(0x1a1a1a),red:M(0xc8102e),cream:M(0xf3ead8),win:M(0x2b3640),roof:M(0x7d7f80),
+ bars:new THREE.MeshLambertMaterial({map:stripes}),post:M(0xeeeeee),
+ sort:[M(0xf2c500),M(0x1d5fbf),M(0x2e9e4a)],lamp:M(0x2f3433),glow:new THREE.MeshBasicMaterial({color:0xfff1c2})};
+const geo={wheel:new THREE.CylinderGeometry(.1,.1,.08,10),bag:new THREE.SphereGeometry(.42,10,8),bell:new THREE.CylinderGeometry(.55,.68,1.1,14),dome:new THREE.SphereGeometry(.55,14,8,0,Math.PI*2,0,Math.PI/2)};
+const B={
+ bin(){const g=new THREE.Group();box(1.3,1.1,1.1,OM.bin,0,.65,0,g);box(1.42,.12,1.2,OM.lid,0,1.24,0,g);box(1.32,.08,1.12,mats.o,0,.95,0,g);
+  for(const sx of[-.5,.5])for(const sz of[-.4,.4]){const w=new THREE.Mesh(geo.wheel,OM.lid);w.rotation.z=Math.PI/2;w.position.set(sx,.1,sz);g.add(w)}
+  return{g,y0:0,y1:1.3,hw:.72,zh:.6,name:'popelnice'}},
+ bags(){const g=new THREE.Group();[[-.4,.35,.1],[.38,.35,-.1],[0,.62,0],[.05,.33,.35]].forEach(p=>{const b=new THREE.Mesh(geo.bag,OM.bag);b.position.set(...p);b.scale.set(1,.85,1);g.add(b)});
+  return{g,y0:0,y1:.85,hw:.8,zh:.6,name:'pytle s odpadem'}},
+ sort(){const g=new THREE.Group(),m=OM.sort[Math.random()*3|0];const b=new THREE.Mesh(geo.bell,m);b.position.y=.55;g.add(b);const d=new THREE.Mesh(geo.dome,m);d.position.y=1.1;g.add(d);box(.18,.12,.18,OM.lid,0,1.66,0,g);
+  return{g,y0:0,y1:1.5,hw:.7,zh:.68,name:'zvon na tříděný odpad'}},
+ barrier(){const g=new THREE.Group();box(.12,2.3,.12,OM.post,-.95,1.15,0,g);box(.12,2.3,.12,OM.post,.95,1.15,0,g);box(2.05,.7,.1,OM.bars,0,1.5,0,g);box(2.05,.3,.1,OM.bars,0,2.2,0,g);
+  return{g,y0:1.08,y1:3,hw:1,zh:.25,name:'zábrana „Pozor"'}},
+ tram(){const g=new THREE.Group();box(2.3,1.45,12,OM.red,0,1.02,0,g);box(2.3,1.3,12,OM.cream,0,2.4,0,g);box(2.34,.75,11.4,OM.win,0,2.45,0,g);box(2.1,.15,11.6,OM.roof,0,3.12,0,g);
+  box(1.6,.05,.05,OM.lid,0,3.6,-2,g);box(.05,.45,.05,OM.lid,0,3.37,-2,g);box(2.2,.7,.06,OM.win,0,2.5,6.01,g);
+  for(const sx of[-.75,.75]){const l=box(.3,.18,.05,OM.glow,sx,.7,6.02,g)}
+  box(2.3,.3,.06,mats.o,0,1.95,6.02,g);
+  return{g,y0:0,y1:3.3,hw:1.15,zh:6,name:'tramvaj'}}
+};
+// litter
+const LG=[[new THREE.CylinderGeometry(.13,.13,.32,12),M(0xd8202a)],[new THREE.CylinderGeometry(.1,.12,.48,10),M(0x2f9e5a)],[new THREE.IcosahedronGeometry(.2,0),M(0xf5f5f0)]];
+function mkLitter(){const t=LG[Math.random()*3|0],m=new THREE.Mesh(t[0],t[1]);m.scale.setScalar(1.5);m.rotation.z=.6;return m}
+function mkMagnet(){const g=new THREE.Group();const t=new THREE.Mesh(new THREE.TorusGeometry(.35,.11,8,18,Math.PI),OM.red);t.rotation.z=Math.PI;g.add(t);box(.22,.2,.22,OM.post,-.35,.05,0,g);box(.22,.2,.22,OM.post,.35,.05,0,g);g.scale.setScalar(1.3);return g}
+
+// buildings, lamps, gates
+const bCache={};
+function bMat(col,h,len){const k=col+'_'+h+'_'+len;if(!bCache[k]){const t=facade.clone();t.needsUpdate=true;t.repeat.set(len/3,h/3);bCache[k]=new THREE.MeshLambertMaterial({map:t,color:col})}return bCache[k]}
+const gCache={};const bGeo=(h,len)=>gCache[h+'_'+len]||(gCache[h+'_'+len]=new THREE.BoxGeometry(6,h,len));
+const cornice=M(0xf6f2ea),roofM=M(0x9c4a32);
+let builds=[],edges={'-1':12,'1':12},street=0,pendingDist=600;
+function addBuilding(side){
+ const len=[3,6,6,9][Math.random()*4|0],h=[9,12,12,15][Math.random()*4|0];
+ const pal=STREETS[street].c,col=pal[Math.random()*pal.length|0];
+ const g=new THREE.Group();const m=new THREE.Mesh(bGeo(h,len),bMat(col,h,len));m.position.y=h/2;g.add(m);
+ box(6.3,.35,len+.1,cornice,-side*.15,h,0,g);box(5.6,1.6,len-.2,roofM,side*.4,h+.9,0,g).rotation.x=0;
+ const z=edges[side]-len/2;g.position.set(side*9.5,0,z);scene.add(g);builds.push({g,z,len});edges[side]-=len}
+const lamps=[];
+for(let i=0;i<24;i++){const s=i%2?1:-1,g=new THREE.Group();box(.12,4,.12,OM.lamp,0,2,0,g);box(.8,.08,.08,OM.lamp,-s*.35,3.95,0,g);const l=box(.3,.3,.3,OM.glow,-s*.7,3.8,0,g);
+ g.position.set(s*4.6,0,-(i>>1)*16-6);scene.add(g);lamps.push(g)}
+let deco=[];
+function addGate(idx){const g=new THREE.Group(),dark=M(0x4b4842),dk2=M(0x3a3732);
+ box(2.2,13,6,dark,-5.6,6.5,0,g);box(2.2,13,6,dark,5.6,6.5,0,g);box(13.4,6,6,dark,0,10,0,g);box(13.6,.5,6.4,dk2,0,7,0,g);box(13.6,.5,6.4,dk2,0,13,0,g);
+ const r=new THREE.Mesh(new THREE.ConeGeometry(5.5,6,4),dk2);r.rotation.y=Math.PI/4;r.position.y=16;g.add(r);
+ for(const x of[-6.4,6.4]){const c=new THREE.Mesh(new THREE.ConeGeometry(.9,3.4,4),dk2);c.position.set(x,14.7,0);g.add(c)}
+ const cnv=cv(256,64,(x,w,h)=>{x.fillStyle='#c8102e';x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(6,6,w-12,h-12);x.fillStyle='#fff';x.font='bold 30px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(STREETS[idx].n,w/2,h/2+2,w-30)});
+ const sg=new THREE.Mesh(new THREE.PlaneGeometry(5,1.25),new THREE.MeshBasicMaterial({map:cnv}));sg.position.set(0,8.4,3.02);g.add(sg);
+ g.position.z=-185;scene.add(g);deco.push({g,z:-185,zh:3,idx})}
+
+// state
+let state='menu',speed=14,dist=0,litter=0,lane=1,px=0,py=0,vy=0,slideT=0,mag=0,phase=0,obs=[],items=[],spawnIn=0,lastTram=0;
+function clearAll(){[...obs,...items,...deco,...builds].forEach(o=>scene.remove(o.g));obs=[];items=[];deco=[];builds=[];edges={'-1':12,'1':12}}
+function reset(){clearAll();street=0;pendingDist=600;speed=14;dist=0;litter=0;lane=1;px=0;py=0;vy=0;slideT=0;mag=0;
+ body.rotation.set(0,0,0);body.position.y=0;
+ while(edges['-1']>-190)addBuilding(-1);while(edges['1']>-190)addBuilding(1);
+ for(let z=-45;z>-150;z-=18)spawnRow(z);spawnIn=18;setSign(0);updHud()}
+function rnd(a,b){return a+Math.random()*(b-a)}
+function spawnRow(z){
+ const free=Math.random()*3|0,lvl=Math.min(1,dist/2500);let tram=false;
+ const types=['bin','bags','sort','barrier','bin','tram'];
+ const lanesUsed=[];
+ for(let l=0;l<3;l++){if(l===free||Math.random()>.55+lvl*.3)continue;
+  let t=types[Math.random()*types.length|0];if(t==='tram'&&dist-lastTram<60&&dist>0)t='bags';
+  const o=B[t]();o.x=LANES[l];o.z=t==='tram'?z-6:z;o.v=0;
+  if(t==='tram'){tram=true;lastTram=dist;if(Math.random()<.25+lvl*.3&&dist>300){o.v=rnd(6,10);o.z-=40}}
+  o.g.position.set(o.x,0,o.z);scene.add(o.g);obs.push(o);lanesUsed.push([l,t])}
+ const r=Math.random();
+ if(dist>200&&Math.random()<.05){const g=mkMagnet();g.position.set(LANES[free],1,z);scene.add(g);items.push({g,x:LANES[free],y:1,z,mag:1})}
+ else if(r<.55){for(let i=0;i<5;i++){const g=mkLitter(),zz=z+i*2.3-4;g.position.set(LANES[free],.7,zz);scene.add(g);items.push({g,x:LANES[free],y:.7,z:zz})}}
+ else if(r<.8){const j=lanesUsed.find(u=>u[1]==='bin'||u[1]==='bags');if(j){for(let i=0;i<5;i++){const dz=(i-2)*2.2,y=.8+2*(1-(dz/5.2)**2);const g=mkLitter();g.position.set(LANES[j[0]],y,z+dz);scene.add(g);items.push({g,x:LANES[j[0]],y,z:z+dz})}}}
+ return tram}
+function setSign(i){$('str').textContent=STREETS[i].n;$('dis').textContent=STREETS[i].d}
+let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1800)}
+function updHud(){$('sc').textContent=score();$('lt').textContent=`Odpad ${litter} ks · ${dist|0} m`}
+const score=()=>Math.floor(dist)+litter*10;
+
+// audio
+let ac=null,muted=false;
+function snd(f,d=.1,type='square',v=.06,f2){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,ac.currentTime);if(f2)o.frequency.exponentialRampToValueAtTime(f2,ac.currentTime+d);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+
+// input
+function act(k){if(state!=='run')return;
+ if(k==='left'&&lane>0){lane--;snd(330,.06)}else if(k==='right'&&lane<2){lane++;snd(330,.06)}
+ else if(k==='jump'&&py<=0.001){vy=9.6;slideT=0;snd(420,.15,'square',.05,760)}
+ else if(k==='slide'){if(py>0){vy=-16}slideT=.75;snd(260,.15,'sawtooth',.04,140)}}
+addEventListener('keydown',e=>{const m={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump',ArrowDown:'slide',KeyS:'slide'}[e.code];
+ if((e.code==='Space'||e.code==='Enter')&&state!=='run'){e.preventDefault();if(state==='pause')resume();else start();return}
+ if(e.code==='KeyP'||e.code==='Escape'){state==='run'?pause():state==='pause'&&resume();return}
+ if(m){e.preventDefault();if(!e.repeat)act(m)}});
+let ts=null;
+stage.addEventListener('touchstart',e=>{const t=e.touches[0];ts={x:t.clientX,y:t.clientY}},{passive:true});
+stage.addEventListener('touchmove',e=>{if(!ts||state!=='run')return;const t=e.touches[0],dx=t.clientX-ts.x,dy=t.clientY-ts.y;
+ if(Math.max(Math.abs(dx),Math.abs(dy))>28){act(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'slide':'jump'));ts=null}},{passive:true});
+document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();act(b.dataset.k)}));
+function show(card){$('ov').hidden=!card;['cardStart','cardOver','cardPause'].forEach(c=>$(c).hidden=c!==card)}
+function start(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}reset();state='run';show(null);toast('Vjíždíš: '+STREETS[0].n)}
+function pause(){if(state!=='run')return;state='pause';show('cardPause')}
+function resume(){state='run';show(null);last=performance.now()}
+$('startBtn').onclick=start;$('againBtn').onclick=start;$('resumeBtn').onclick=resume;$('pause').onclick=()=>state==='run'?pause():state==='pause'&&resume();
+$('infoBtn').onclick=()=>{if(state==='run')pause();$('help').scrollIntoView({behavior:'smooth'})};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+$('bestStart').textContent=best?`Tvůj rekord: ${best} bodů`:'';
+
+function crash(o){state='over';snd(180,.5,'sawtooth',.08,50);
+ const s=score();if(s>best){best=s;try{localStorage.setItem('ps-popelar-best',s)}catch(e){}}
+ $('why').textContent=`Narazil jsi: ${o.name} v ulici ${STREETS[street].n}.`;$('oS').textContent=s;$('oL').textContent=litter;$('oD').textContent=dist|0;
+ $('oB').textContent=s>=best?'Nový rekord směny!':`Rekord: ${best} bodů`;setTimeout(()=>show('cardOver'),700)}
+
+// loop
+let last=performance.now();
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;
+ if(state==='run')update(dt);else if(state==='over'){body.rotation.x=Math.max(-1.45,body.rotation.x-dt*5)}else if(state==='menu'){phase+=dt*6;anim(.5)}
+ renderer.render(scene,cam)}
+function anim(k){const s=Math.sin(phase)*k;legL.rotation.x=s;legR.rotation.x=-s;armL.rotation.x=-s*.9;armR.rotation.x=s*.9}
+function update(dt){
+ speed=Math.min(34,14+dist*.009);const mv=speed*dt;dist+=mv;
+ roadTex.offset.y+=mv/(240/44);walkTex.offset.y+=mv/(240/55);
+ // player
+ px+=(LANES[lane]-px)*Math.min(1,dt*14);
+ vy-=24*dt;py=Math.max(0,py+vy*dt);if(py===0)vy=Math.max(vy,0);
+ slideT=Math.max(0,slideT-dt);const sliding=slideT>0&&py===0;
+ player.position.set(px,py,0);phase+=dt*speed*.55;
+ if(py>0){legL.rotation.x=-.9;legR.rotation.x=.4;armL.rotation.x=-2.4;armR.rotation.x=-2.4}else anim(sliding?.1:.85);
+ body.rotation.x+=((sliding?1.25:0)-body.rotation.x)*Math.min(1,dt*18);body.position.y=sliding?.25:0;
+ shadow.position.x=px;shadow.scale.setScalar(1/(1+py*.35));
+ cam.position.x+=(px*.45-cam.position.x)*Math.min(1,dt*6);cam.lookAt(cam.position.x*.6,1,-8);
+ const ph=sliding?.75:1.8,pw=.32;
+ // obstacles
+ for(let i=obs.length-1;i>=0;i--){const o=obs[i];o.z+=mv+o.v*dt;o.g.position.z=o.z;
+  if(o.z-o.zh>12){scene.remove(o.g);obs.splice(i,1);continue}
+  if(Math.abs(o.z)<o.zh+.3&&Math.abs(o.x-px)<o.hw+pw&&py<o.y1&&py+ph>o.y0){crash(o);return}}
+ // items
+ for(let i=items.length-1;i>=0;i--){const it=items[i];it.z+=mv;
+  if(mag>0&&!it.mag&&it.z>-35&&it.z<2){it.x+=(px-it.x)*Math.min(1,dt*8);it.y+=(py+1-it.y)*Math.min(1,dt*8);it.z+=mv*.6}
+  it.g.position.set(it.x,it.y,it.z);it.g.rotation.y+=dt*3;
+  if(it.z>10){scene.remove(it.g);items.splice(i,1);continue}
+  if(Math.abs(it.z)<.9&&Math.abs(it.x-px)<.8&&it.y>py-.3&&it.y<py+ph+.3){scene.remove(it.g);items.splice(i,1);
+   if(it.mag){mag=8;snd(500,.3,'triangle',.08,1200);toast('Magnet na odpad!')}else{litter++;snd(880+Math.random()*200,.08,'triangle',.06,1400)}}}
+ mag=Math.max(0,mag-dt);const me=$('mag');me.style.display=mag>0?'block':'none';if(mag>0)me.textContent=`Magnet na odpad ${Math.ceil(mag)} s`;
+ // world
+ for(let i=builds.length-1;i>=0;i--){const b=builds[i];b.z+=mv;b.g.position.z=b.z;if(b.z-b.len/2>14){scene.remove(b.g);builds.splice(i,1)}}
+ edges['-1']+=mv;edges['1']+=mv;while(edges['-1']>-190)addBuilding(-1);while(edges['1']>-190)addBuilding(1);
+ for(const l of lamps){l.position.z+=mv;if(l.position.z>10)l.position.z-=192}
+ for(let i=deco.length-1;i>=0;i--){const d=deco[i];d.z+=mv;d.g.position.z=d.z;
+  if(!d.done&&d.z>0){d.done=1;setSign(d.idx);toast('Vjíždíš: '+STREETS[d.idx].n);snd(660,.25,'triangle',.06,990)}
+  if(d.z>20){scene.remove(d.g);deco.splice(i,1)}}
+ if(dist>pendingDist){pendingDist+=600;street=(street+1)%STREETS.length;addGate(street)}
+ spawnIn-=mv;if(spawnIn<=0){const t=spawnRow(-150);spawnIn=rnd(15,24)-Math.min(5,dist/600)+(t?6:0)}
+ updHud()}
+reset();show('cardStart');requestAnimationFrame(frame);
+}
+</script>
+<script src="/nav.js" defer></script>
+</body>
+</html>
