@@ -58,6 +58,31 @@ button:focus-visible{outline:3px solid var(--o);outline-offset:2px}
 .card{background:var(--card);color:var(--ink);border-radius:16px;max-width:430px;width:100%;padding:22px 24px;text-align:center;border-top:8px solid var(--g);box-shadow:0 20px 50px rgba(0,0,0,.35)}
 .card h2{margin:0 0 4px;font-size:clamp(30px,5vw,40px);line-height:1.05;color:var(--g)}
 .card p{margin:6px 0;color:var(--mut)}
+.card{max-height:calc(100% - 8px);overflow:auto}
+.card.wide{max-width:780px}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;text-align:left}
+.cols .go{width:100%}
+.nm{display:block;font-weight:600;margin-top:12px}
+#name{width:100%;min-height:44px;font:16px Barlow,Arial,sans-serif;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#name:focus{outline:none;border-color:var(--g)}
+.lbl{font-weight:600;color:var(--ink)!important;margin-top:12px!important}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.pick button{min-height:36px;border-radius:18px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 12px;font:600 15px "Barlow Condensed",Arial,sans-serif}
+.pick button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.pick button:disabled{opacity:.4;cursor:not-allowed}
+.ghost{width:100%;margin-top:8px;min-height:44px;border-radius:12px;border:2px solid var(--line);background:transparent;color:var(--ink);font:600 16px Barlow,Arial,sans-serif}
+.easy{background:light-dark(#fff2e3,#3a2a17);color:var(--ink)!important;border-radius:10px;padding:8px 10px}
+.board{background:light-dark(#f2f7f3,#141c17);border-radius:12px;padding:12px 14px}
+.board h3{margin:0 0 6px;font-size:22px;color:var(--g)}
+.board ol{margin:0;padding:0;list-style:none;counter-reset:b}
+.board li{counter-increment:b;display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line);font-size:15px}
+.board li::before{content:counter(b) ".";width:1.6em;color:var(--mut);font-weight:600}
+.board li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board li small{color:var(--mut);white-space:nowrap}
+.board li b{font:800 18px "Barlow Condensed",Arial,sans-serif;white-space:nowrap}
+.board li.me{color:var(--g);font-weight:600}
+.bnote{font-size:13px!important}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}.board li small{display:none}}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
 .stats div{background:light-dark(#eef6f0,#1f2b24);border-radius:10px;padding:8px 4px}
 .stats b{display:block;font:800 24px "Barlow Condensed",Arial,sans-serif;color:var(--ink)}
@@ -86,27 +111,54 @@ kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:3px;bo
     <div id="mag">Magnet na odpad</div>
     <div id="toast"></div>
     <div class="ov" id="ov">
-      <div class="card" id="cardStart">
-        <h2>Ranní směna začíná</h2>
-        <p>Seběhni Nerudovou, přeběhni Most Legií, vyběhni Václavák k Muzeu a pokračuj Vinohradskou. Sbírej odpad a nenaraž do popelnic, zábran ani tramvají.</p>
-        <button class="go" id="startBtn">Začít směnu</button>
-        <div class="keys"><kbd>←</kbd> <kbd>→</kbd> pruh · <kbd>↑</kbd> skok · <kbd>↓</kbd> skluz · na mobilu přejeď prstem</div>
-        <p id="bestStart" style="font-size:14px"></p>
-      </div>
-      <div class="card" id="cardOver" hidden>
-        <h2>Konec směny!</h2>
-        <p id="why">Narazil jsi.</p>
-        <div class="stats">
-          <div><b id="oS">0</b><span>body</span></div>
-          <div><b id="oL">0</b><span>odpadu (ks)</span></div>
-          <div><b id="oD">0</b><span>metrů</span></div>
+      <div class="card wide" id="cardStart">
+        <div class="cols">
+          <div>
+            <h2>Ranní směna začíná</h2>
+            <p>Seběhni Nerudovou, přeběhni Most Legií, vyběhni Václavák k Muzeu a pokračuj Vinohradskou. Po každé ulici je pauza a další ulice se odemkne.</p>
+            <label class="nm" for="name">Jméno popeláře</label>
+            <input id="name" maxlength="24" autocomplete="nickname" spellcheck="false">
+            <p class="lbl">Začít od ulice</p>
+            <div class="pick" id="pick"></div>
+            <button class="go" id="startBtn">Začít směnu</button>
+            <div class="keys"><kbd>←</kbd> <kbd>→</kbd> pruh · <kbd>↑</kbd> skok · <kbd>↓</kbd> skluz · na mobilu přejeď prstem</div>
+          </div>
+          <div class="board"><h3>Žebříček popelářů</h3><ol id="board1"></ol><p class="bnote" id="bnote1"></p></div>
         </div>
-        <p id="oB"></p>
-        <button class="go" id="againBtn">Další směna</button>
+      </div>
+      <div class="card wide" id="cardOver" hidden>
+        <div class="cols">
+          <div>
+            <h2>Konec směny!</h2>
+            <p id="why">Narazil jsi.</p>
+            <div class="stats">
+              <div><b id="oS">0</b><span>body</span></div>
+              <div><b id="oL">0</b><span>odpadu (ks)</span></div>
+              <div><b id="oD">0</b><span>metrů</span></div>
+            </div>
+            <p id="oB"></p>
+            <p class="easy" id="easyMsg" hidden></p>
+            <button class="go" id="againBtn">Znovu</button>
+            <button class="ghost" id="menuBtn">Vybrat ulici nebo jméno</button>
+          </div>
+          <div class="board"><h3>Žebříček popelářů</h3><ol id="board2"></ol><p class="bnote" id="bnote2"></p></div>
+        </div>
+      </div>
+      <div class="card" id="cardLevel" hidden>
+        <h2 id="lvT">Ulice hotová!</h2>
+        <p id="lvP"></p>
+        <div class="stats">
+          <div><b id="lS">0</b><span>body</span></div>
+          <div><b id="lL">0</b><span>odpadu (ks)</span></div>
+          <div><b id="lD">0</b><span>metrů</span></div>
+        </div>
+        <button class="go" id="nextBtn">Pokračovat</button>
+        <div class="keys">Mezerník nebo Enter = pokračovat</div>
       </div>
       <div class="card" id="cardPause" hidden>
         <h2>Pauza na svačinu</h2>
         <p>Odpad počká. Tramvaje taky.</p>
+        <p id="pauseInfo" style="font-size:14px"></p>
         <button class="go" id="resumeBtn">Pokračovat</button>
       </div>
     </div>
@@ -158,7 +210,7 @@ const LANES=[-2.2,0,2.2];
 let best=0;try{best=+localStorage.getItem('ps-popelar-best')||0}catch(e){}
 
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.setClearColor(0,0);
+let pr=Math.min(1.5,window.devicePixelRatio||1);renderer.setPixelRatio(pr);renderer.setClearColor(0,0);
 stage.insertBefore(renderer.domElement,stage.querySelector('.hud'));
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xdce9ec,60,175);
 const cam=new THREE.PerspectiveCamera(60,1,.1,320);cam.position.set(0,4.5,7.5);
@@ -185,16 +237,16 @@ function sampleTrack(){SX[I0]=SZ[I0]=SY[I0]=ST[I0]=0;
  for(let i=0;i<N;i++){const s=pS+D0+i*STEP;HW[i]=bl(s,g=>g.hw);BO[i]=bl(s,g=>g.bo);DR[i]=bl(s,g=>g.bridge?-6:-.02);TR[i]=segAt(s).seg.tram;BR[i]=bl(s,g=>g.bridge?1:0)}}
 function smp(d){const f=(d-D0)/STEP;if(f<0||f>N-1.001)return null;const i=f|0,t=f-i,j=i+1;return{x:SX[i]+(SX[j]-SX[i])*t,z:SZ[i]+(SZ[j]-SZ[i])*t,y:SY[i]+(SY[j]-SY[i])*t,th:ST[i]+(ST[j]-ST[i])*t}}
 function rib(mat,vc){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*6),3));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(N*4),2));
- if(vc)g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(N*6),3));const ix=[];for(let i=0;i<N-1;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}g.setIndex(ix);
+ if(vc)g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(N*6),3));const nr=new Float32Array(N*6);for(let i=1;i<N*6;i+=3)nr[i]=1;g.setAttribute('normal',new THREE.BufferAttribute(nr,3));const ix=[];for(let i=0;i<N-1;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}g.setIndex(ix);
  const m=new THREE.Mesh(g,mat);m.frustumCulled=false;scene.add(m);return m}
 function upd(m,f){const A=m.geometry.attributes,P=A.position.array,U=A.uv.array,C=A.color&&A.color.array;
  for(let i=0;i<N;i++){const nx=Math.cos(ST[i]),nz=Math.sin(ST[i]),v=(pS+D0+i*STEP);for(let j=0;j<2;j++){const r=f(i,j,v),k=i*2+j;
   P[k*3]=SX[i]+nx*r[0];P[k*3+1]=SY[i]+r[1];P[k*3+2]=SZ[i]+nz*r[0];U[k*2]=r[2];U[k*2+1]=r[3];if(C){C[k*3]=r[4];C[k*3+1]=r[5];C[k*3+2]=r[6]}}}
- A.position.needsUpdate=A.uv.needsUpdate=true;if(C)A.color.needsUpdate=true;m.geometry.computeVertexNormals()}
+ A.position.needsUpdate=A.uv.needsUpdate=true;if(C)A.color.needsUpdate=true}
 const DS=THREE.DoubleSide;
 const rRoad=rib(new THREE.MeshLambertMaterial({map:roadTex,side:DS}));
 const rRails=LANES.map(()=>rib(new THREE.MeshLambertMaterial({map:railTex,transparent:true,alphaTest:.3,side:DS})));
-const walkM=new THREE.MeshLambertMaterial({map:walkTex,side:DS}),curbM=new THREE.MeshLambertMaterial({color:0x9a958c,side:DS}),vcM=new THREE.MeshLambertMaterial({vertexColors:true,side:DS});
+const walkM=new THREE.MeshLambertMaterial({map:walkTex,side:DS}),curbM=new THREE.MeshLambertMaterial({color:0x9a958c,side:DS}),vcM=new THREE.MeshBasicMaterial({vertexColors:true,side:DS});
 const rWalk=[rib(walkM),rib(walkM)],rCurb=[rib(curbM),rib(curbM)],rWall=[rib(vcM,1),rib(vcM,1)],rOut=[rib(vcM,1),rib(vcM,1)];
 function drawTrack(){
  upd(rRoad,(i,j,v)=>{const l=(j?1:-1)*HW[i];return[l,0,l/4,v/4]});
@@ -205,10 +257,10 @@ function drawTrack(){
   upd(rWall[n],(i,j)=>[sd*BO[i],j?DR[i]:.04,0,0,.55,.52,.47]);
   upd(rOut[n],(i,j)=>{const l=sd*(j^(sd<0)?BO[i]:BO[i]+90),b=BR[i];return[l,DR[i],0,0,.72-.47*b,.7-.25*b,.66-.1*b]})})}
 
-const M=c=>new THREE.MeshLambertMaterial({color:c});
-const box=(w,h,d,m,x=0,y=0,z=0,p)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(p)p.add(o);return o};
-const cyl=(rt,rb,h,m,x,y,z,p,seg=14)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),m);o.position.set(x,y,z);p.add(o);return o};
-const sph=(r,m,x,y,z,p,half)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,10,0,Math.PI*2,0,half?Math.PI/2:Math.PI),m);o.position.set(x,y,z);p.add(o);return o};
+const MC={},GC={},M=c=>MC[c]||(MC[c]=new THREE.MeshLambertMaterial({color:c}));const gk=(k,f)=>GC[k]||(GC[k]=f());
+const box=(w,h,d,m,x=0,y=0,z=0,p)=>{const o=new THREE.Mesh(gk('b'+w+'|'+h+'|'+d,()=>new THREE.BoxGeometry(w,h,d)),m);o.position.set(x,y,z);if(p)p.add(o);return o};
+const cyl=(rt,rb,h,m,x,y,z,p,seg=14)=>{const o=new THREE.Mesh(gk('c'+rt+'|'+rb+'|'+h+'|'+seg,()=>new THREE.CylinderGeometry(rt,rb,h,seg)),m);o.position.set(x,y,z);p.add(o);return o};
+const sph=(r,m,x,y,z,p,half)=>{const o=new THREE.Mesh(gk('s'+r+'|'+!!half,()=>new THREE.SphereGeometry(r,16,10,0,Math.PI*2,0,half?Math.PI/2:Math.PI)),m);o.position.set(x,y,z);p.add(o);return o};
 
 // popelář
 const mats={g:M(0x009645),o:M(0xF27D00),s:M(0xdfe6e3),skin:M(0xf0c8a0),pant:M(0x24372b),boot:M(0x1d1d1d)};
@@ -235,7 +287,7 @@ const B={
 };
 const LG=[[new THREE.CylinderGeometry(.13,.13,.32,12),M(0xd8202a)],[new THREE.CylinderGeometry(.1,.12,.48,10),M(0x2f9e5a)],[new THREE.IcosahedronGeometry(.2,0),M(0xf5f5f0)]];
 function mkLitter(){const t=LG[Math.random()*3|0],m=new THREE.Mesh(t[0],t[1]);m.scale.setScalar(1.5);m.rotation.z=.6;const g=new THREE.Group();g.add(m);return g}
-function mkMagnet(){const g=new THREE.Group();const t=new THREE.Mesh(new THREE.TorusGeometry(.35,.11,8,18,Math.PI),OM.red);t.rotation.z=Math.PI;g.add(t);box(.22,.2,.22,OM.post,-.35,.05,0,g);box(.22,.2,.22,OM.post,.35,.05,0,g);g.scale.setScalar(1.3);return g}
+function mkMagnet(){const g=new THREE.Group();const t=new THREE.Mesh(gk('torus',()=>new THREE.TorusGeometry(.35,.11,8,18,Math.PI)),OM.red);t.rotation.z=Math.PI;g.add(t);box(.22,.2,.22,OM.post,-.35,.05,0,g);box(.22,.2,.22,OM.post,.35,.05,0,g);g.scale.setScalar(1.3);return g}
 
 // domy, lampy, stromy, zábradlí, památky
 const bCache={},gCache={},cornice=M(0xf6f2ea),roofM=M(0x9c4a32);
@@ -273,19 +325,23 @@ function place(o){const p=smp(o.s-pS);if(!p){o.g.visible=false;return}o.g.visibl
  let x=p.x+nx*o.x,z=p.z+nz*o.x;if(o.fw){x+=Math.sin(p.th)*o.fw;z-=Math.cos(p.th)*o.fw}o.g.position.set(x,p.y+(o.y||0),z);o.g.rotation.y=-p.th+(o.ry||0)}
 
 // stav hry
+const SB='https://fvrpuddkarujfttoaavb.supabase.co',SBH={apikey:'sb_publishable_1Y5nEfLwKmJxlnbkLmZgMg_Rzs7WQQG','Content-Type':'application/json'};
+const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let unl=ld('ps-popelar-unl',0),fails=ld('ps-popelar-fails',SEGS.map(()=>0)),startIdx=unl,pname=ld('ps-popelar-name','Popelář '+(100+Math.random()*900|0));
+const E=i=>fails[i]>=4?2:fails[i]>=2?1:0;
 let state='menu',speed=14,startS=0,litter=0,lane=1,px=0,py=0,vy=0,slideT=0,mag=0,phase=0,obs=[],items=[],rowS=0,lastTram=-1e9,curSeg=-1,heading=0;
 const dist=()=>pS-startS;
 function clearAll(){[...obs,...items,...props].forEach(o=>scene.remove(o.g));obs=[];items=[];props=[];lmDone.clear()}
-function reset(){clearAll();pS=startS=6;speed=14;litter=0;lane=1;px=0;py=0;vy=0;slideT=0;mag=0;heading=0;curSeg=-1;lastTram=-1e9;
+function reset(idx){clearAll();pS=startS=SEGS[idx].st+6;speed=14;litter=0;lane=1;px=0;py=0;vy=0;slideT=0;mag=0;heading=0;curSeg=-1;lastTram=-1e9;
  body.rotation.set(0,0,0);body.position.y=0;bE={'-1':pS-18,'1':pS-18};pE=Math.floor((pS-18)/4)*4;
  rowS=pS+45;fillWorld();sampleTrack();drawTrack();props.forEach(place);obs.forEach(place);items.forEach(place);checkSeg(true);updHud()}
 function fillWorld(){for(const sd of[-1,1])while(bE[sd]<pS+182)addBuilding(sd);while(pE<pS+182)addSmall();spawnLandmarks();while(rowS<pS+175)rowS+=spawnRow(rowS)}
 const rnd=(a,b)=>a+Math.random()*(b-a);
-function spawnRow(s){const{seg}=segAt(s),free=Math.random()*3|0,lvl=Math.min(1,dist()/2500),used=[];let gap=rnd(15,24)-Math.min(5,dist()/600);
+function spawnRow(s){const{seg,i:si}=segAt(s),e=E(si),free=Math.random()*3|0,lvl=Math.min(1,dist()/2500),used=[];let gap=rnd(15,24)-Math.min(5,dist()/600)+e*5;
  const types=seg.tram?['bin','bags','sort','barrier','bin','tram']:['bin','bags','sort','barrier','bags'];
- for(let l=0;l<3;l++){if(l===free||Math.random()>.55+lvl*.3)continue;let t=types[Math.random()*types.length|0];if(t==='tram'&&s-lastTram<70)t='bags';
+ for(let l=0;l<3;l++){if(l===free||Math.random()>.55+lvl*.3-e*.2)continue;let t=types[Math.random()*types.length|0];if(t==='tram'&&s-lastTram<70)t='bags';
   const o=B[t]();o.x=LANES[l];o.s=t==='tram'?s+6:s;o.v=0;
-  if(t==='tram'){lastTram=s;gap+=6;if(Math.random()<.25+lvl*.3&&dist()>300){o.v=rnd(6,10);o.s+=40}}
+  if(t==='tram'){lastTram=s;gap+=6;if(!e&&Math.random()<.25+lvl*.3&&dist()>300){o.v=rnd(6,10);o.s+=40}}
   scene.add(o.g);obs.push(o);used.push([l,t])}
  const r=Math.random();
  if(dist()>200&&Math.random()<.05){const g=mkMagnet();scene.add(g);items.push({g,s,x:LANES[free],y:1,mag:1})}
@@ -295,10 +351,16 @@ function spawnRow(s){const{seg}=segAt(s),free=Math.random()*3|0,lvl=Math.min(1,d
 function checkSeg(force){const{i,lap}=segAt(pS);if(i===curSeg&&!force)return;const newLap=curSeg===SEGS.length-1&&i===0;curSeg=i;
  $('str').textContent=SEGS[i].n;$('dis').textContent=SEGS[i].d;
  document.querySelectorAll('.route li').forEach((li,k)=>li.classList.toggle('on',k===i));
- if(!force){toast(newLap?'Nová směna: zpět na Malou Stranu':'Vjíždíš: '+SEGS[i].n);snd(660,.25,'triangle',.06,990)}}
+ if(force)return;const prev=(i+SEGS.length-1)%SEGS.length;snd(660,.25,'triangle',.06,990);
+ fails[prev]=0;unl=Math.max(unl,newLap?SEGS.length-1:i);sv('ps-popelar-fails',fails);sv('ps-popelar-unl',unl);
+ for(let k=obs.length-1;k>=0;k--)if(obs[k].s-pS<60){scene.remove(obs[k].g);obs.splice(k,1)}
+ state='level';
+ $('lvT').textContent=newLap?'Celá trasa hotová!':'Hotovo: '+SEGS[prev].n;
+ $('lvP').textContent=newLap?'Prošel jsi celou trasu od Malé Strany až na Vinohrady. Další kolo začíná znovu Nerudovou.':`Další ulice: ${SEGS[i].n} (${SEGS[i].d}). Od teď můžeš začínat i tady.`;
+ $('toast').classList.remove('on');$('lS').textContent=score();$('lL').textContent=litter;$('lD').textContent=dist()|0;show('cardLevel')}
 let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1800)}
 const score=()=>Math.floor(dist())+litter*10;
-function updHud(){$('sc').textContent=score();$('lt').textContent=`Odpad ${litter} ks · ${dist()|0} m`}
+function updHud(){$('sc').textContent=score();$('lt').textContent=`Odpad ${litter} ks · ${dist()|0} m`+(E(curSeg)?' · ulehčeno':'')}
 
 let ac=null;
 function snd(f,d=.1,type='square',v=.06,f2){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,ac.currentTime);if(f2)o.frequency.exponentialRampToValueAtTime(f2,ac.currentTime+d);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
@@ -308,7 +370,8 @@ function act(k){if(state!=='run')return;
  else if(k==='jump'&&py<=.001){vy=9.6;slideT=0;snd(420,.15,'square',.05,760)}
  else if(k==='slide'){if(py>0)vy=-16;slideT=.75;snd(260,.15,'sawtooth',.04,140)}}
 addEventListener('keydown',e=>{const m={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump',ArrowDown:'slide',KeyS:'slide'}[e.code];
- if((e.code==='Space'||e.code==='Enter')&&state!=='run'){e.preventDefault();if(state==='pause')resume();else start();return}
+ if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Enter'){e.preventDefault();start()}return}
+ if((e.code==='Space'||e.code==='Enter')&&state!=='run'){e.preventDefault();if(state==='pause'||state==='level')resume();else start(state==='over'?curSeg:startIdx);return}
  if(e.code==='KeyP'||e.code==='Escape'){state==='run'?pause():state==='pause'&&resume();return}
  if(m){e.preventDefault();if(!e.repeat)act(m)}});
 let ts=null;
@@ -316,30 +379,47 @@ stage.addEventListener('touchstart',e=>{const t=e.touches[0];ts={x:t.clientX,y:t
 stage.addEventListener('touchmove',e=>{if(!ts||state!=='run')return;const t=e.touches[0],dx=t.clientX-ts.x,dy=t.clientY-ts.y;
  if(Math.max(Math.abs(dx),Math.abs(dy))>28){act(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'slide':'jump'));ts=null}},{passive:true});
 document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();act(b.dataset.k)}));
-function show(card){$('ov').hidden=!card;['cardStart','cardOver','cardPause'].forEach(c=>$(c).hidden=c!==card)}
-function start(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}reset();state='run';show(null);toast('Start: '+SEGS[0].n)}
+function show(card){$('ov').hidden=!card;['cardStart','cardOver','cardPause','cardLevel'].forEach(c=>$(c).hidden=c!==card);if(card==='cardStart'){renderPick();loadBoard()}}
+function start(idx){if(typeof idx!=='number')idx=startIdx;idx=Math.min(idx,unl);startIdx=idx;
+ pname=($('name').value||'').replace(/\s+/g,' ').trim().slice(0,24)||pname;$('name').value=pname;sv('ps-popelar-name',pname);
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ reset(idx);state='run';show(null);toast((E(idx)?'Ulehčeno · ':'Start: ')+SEGS[idx].n)}
+function renderPick(){const p=$('pick');p.textContent='';SEGS.forEach((g,k)=>{const b=document.createElement('button');b.type='button';b.textContent=(k+1)+'. '+g.n;
+ b.disabled=k>unl;b.setAttribute('aria-pressed',k===startIdx);b.title=k>unl?'Odemkne se dokončením předchozí ulice':'';b.onclick=()=>{startIdx=k;renderPick()};p.appendChild(b)})}
+function renderBoard(rows,err){for(const n of[1,2]){const ol=$('board'+n),note=$('bnote'+n);ol.textContent='';
+ (rows||[]).forEach(r=>{const li=document.createElement('li'),a=document.createElement('span'),u=document.createElement('small'),b=document.createElement('b');
+  a.textContent=r.jmeno;u.textContent=r.ulice||'';b.textContent=r.skore;li.append(a,u,b);if(String(r.jmeno).toLowerCase()===pname.toLowerCase())li.className='me';ol.appendChild(li)});
+ note.textContent=err?'Žebříček je teď nedostupný.'+(location.hostname!=='ps.yey.cz'?' Online žebříček funguje na ps.yey.cz/popelar.html.':''):(rows&&rows.length?'Ukládá se nejlepší výsledek každého jména.':'Zatím nikdo – buď první!')}}
+function loadBoard(){return fetch(SB+'/rest/v1/rpc/popelar_top',{method:'POST',headers:SBH,body:JSON.stringify({lim:10})}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(r=>renderBoard(r)).catch(()=>renderBoard(null,1))}
+function submit(sc){if(sc<1)return loadBoard();return fetch(SB+'/rest/v1/popelar_skore',{method:'POST',headers:Object.assign({Prefer:'return=minimal'},SBH),
+ body:JSON.stringify({jmeno:pname,skore:sc,odpad:litter,metry:dist()|0,ulice:SEGS[curSeg].n})}).catch(()=>{}).then(loadBoard)}
 function pause(){if(state!=='run')return;state='pause';show('cardPause')}
-function resume(){state='run';show(null);last=performance.now()}
-$('startBtn').onclick=start;$('againBtn').onclick=start;$('resumeBtn').onclick=resume;$('pause').onclick=()=>state==='run'?pause():state==='pause'&&resume();
+function resume(){const lv=state==='level';state='run';show(null);last=performance.now();if(lv)toast((E(curSeg)?'Ulehčeno · ':'Vjíždíš: ')+SEGS[curSeg].n)}
+$('startBtn').onclick=()=>start(startIdx);$('againBtn').onclick=()=>start(curSeg);$('menuBtn').onclick=()=>{startIdx=Math.min(curSeg,unl);show('cardStart')};$('nextBtn').onclick=resume;$('resumeBtn').onclick=resume;$('pause').onclick=()=>state==='run'?pause():state==='pause'&&resume();
 $('infoBtn').onclick=()=>{if(state==='run')pause();$('help').scrollIntoView({behavior:'smooth'})};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-$('bestStart').textContent=best?`Tvůj rekord: ${best} bodů`:'';
+$('name').value=pname;
 $('route').innerHTML=SEGS.map(s=>`<li>${s.n}</li>`).join('');
 
 function crash(o){state='over';snd(180,.5,'sawtooth',.08,50);const s=score();if(s>best){best=s;try{localStorage.setItem('ps-popelar-best',s)}catch(e){}}
  $('why').textContent=`Narazil jsi: ${o.name} – ${SEGS[curSeg].n}.`;$('oS').textContent=s;$('oL').textContent=litter;$('oD').textContent=dist()|0;
- $('oB').textContent=s>=best?'Nový rekord směny!':`Rekord: ${best} bodů`;setTimeout(()=>show('cardOver'),700)}
+ $('oB').textContent=s>=best?'Nový osobní rekord!':`Tvůj rekord: ${best} bodů`;
+ const was=E(curSeg);fails[curSeg]++;sv('ps-popelar-fails',fails);const now=E(curSeg),em=$('easyMsg');
+ em.hidden=!now;em.textContent=now>was?`${SEGS[curSeg].n} ti nejde. Další pokus bude snazší: méně překážek, pomalejší tempo a žádné tramvaje proti tobě.`:now?`Ulice ${SEGS[curSeg].n} je ulehčená, dokud ji nedokončíš.`:'';
+ $('againBtn').textContent='Znovu od: '+SEGS[curSeg].n;renderBoard([],0);$('bnote2').textContent='Ukládám výsledek…';submit(s);setTimeout(()=>show('cardOver'),700)}
 
 const sky=$('sky');
 let last=performance.now();
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
+let slowT=0;
+function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+ if(state==='run'){slowT=raw>.026?slowT+raw:Math.max(0,slowT-raw*.5);if(slowT>2&&pr>1){pr=1;renderer.setPixelRatio(pr);resize();slowT=0}}
  if(state==='run')update(dt);else if(state==='over')body.rotation.x=Math.max(-1.45,body.rotation.x-dt*5);else if(state==='menu'){phase+=dt*6;anim(.5)}
  const c=smp(-7.5),la=smp(12);cam.position.set(px*.45,4.5+c.y,7.5);cam.lookAt(la.x*.75+px*.3,la.y+1,la.z);
  sky.style.backgroundPositionX=(-heading/fovH*stage.clientWidth).toFixed(1)+'px';
  renderer.render(scene,cam)}
 function anim(k){const s=Math.sin(phase)*k;legL.rotation.x=s;legR.rotation.x=-s;armL.rotation.x=-s*.9;armR.rotation.x=s*.9}
 function update(dt){
- speed=Math.min(34,14+dist()*.009);const mv=speed*dt;heading+=kAt(pS)*mv;pS+=mv;
+ speed=Math.min(34,14+SEGS[curSeg].st*.004+dist()*.007)*(1-E(curSeg)*.12);const mv=speed*dt;heading+=kAt(pS)*mv;pS+=mv;
  px+=(LANES[lane]-px)*Math.min(1,dt*14);vy-=24*dt;py=Math.max(0,py+vy*dt);if(py===0)vy=Math.max(vy,0);
  slideT=Math.max(0,slideT-dt);const sliding=slideT>0&&py===0;
  player.position.set(px,py,0);phase+=dt*speed*.55;
@@ -359,7 +439,7 @@ function update(dt){
  mag=Math.max(0,mag-dt);const me=$('mag');me.style.display=mag>0?'block':'none';if(mag>0)me.textContent=`Magnet na odpad ${Math.ceil(mag)} s`;
  for(let i=props.length-1;i>=0;i--){const o=props[i];if(o.s-pS<-30-(o.fw?60:0)){scene.remove(o.g);props.splice(i,1)}else place(o)}
  checkSeg(false);updHud()}
-reset();show('cardStart');requestAnimationFrame(frame);
+reset(startIdx);show('cardStart');requestAnimationFrame(frame);
 }
 </script>
 <script src="/nav.js" defer></script>
