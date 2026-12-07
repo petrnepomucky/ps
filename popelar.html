@@ -205,6 +205,8 @@ const SEGS=[
 let acc=0;for(const s of SEGS){s.st=acc;acc+=s.len}const L=acc;
 function segAt(s){const m=((s%L)+L)%L;for(let i=SEGS.length-1;i>=0;i--)if(m>=SEGS[i].st)return{i,seg:SEGS[i],t:m-SEGS[i].st,lap:Math.floor(s/L)};}
 function kAt(s){const{seg,t}=segAt(s);for(const c of seg.cv)if(t>=c[0]&&t<c[0]+c[1])return c[2]*D2R/c[1];return 0}
+function integ(a,b){let k=0,g=0,x=a,n=0;while(x<b&&n++<8){const{seg,t}=segAt(x),e=Math.min(b,x+seg.len-t),t1=t+(e-x);
+ g+=seg.gr*(e-x);for(const c of seg.cv){const o=Math.min(t1,c[0]+c[1])-Math.max(t,c[0]);if(o>0)k+=o*c[2]*D2R/c[1]}if(e<=x)break;x=e+1e-7}return[k,g]}
 function bl(s,f){const{i,seg,t}=segAt(s),v=f(seg);if(t>=30)return v;const p=SEGS[(i+SEGS.length-1)%SEGS.length];let u=t/30;u=u*u*(3-2*u);return f(p)*(1-u)+v*u}
 const LANES=[-2.2,0,2.2];
 let best=0;try{best=+localStorage.getItem('ps-popelar-best')||0}catch(e){}
@@ -232,8 +234,8 @@ const N=101,D0=-16,STEP=2,SX=new Float32Array(N),SZ=new Float32Array(N),SY=new F
 const I0=-D0/STEP;
 let pS=0;
 function sampleTrack(){SX[I0]=SZ[I0]=SY[I0]=ST[I0]=0;
- for(let i=I0+1;i<N;i++){const s=pS+D0+(i-.5)*STEP;ST[i]=ST[i-1]+kAt(s)*STEP;const m=(ST[i]+ST[i-1])/2;SX[i]=SX[i-1]+Math.sin(m)*STEP;SZ[i]=SZ[i-1]-Math.cos(m)*STEP;SY[i]=SY[i-1]+segAt(s).seg.gr*STEP}
- for(let i=I0-1;i>=0;i--){const s=pS+D0+(i+.5)*STEP;ST[i]=ST[i+1]-kAt(s)*STEP;const m=(ST[i]+ST[i+1])/2;SX[i]=SX[i+1]-Math.sin(m)*STEP;SZ[i]=SZ[i+1]+Math.cos(m)*STEP;SY[i]=SY[i+1]-segAt(s).seg.gr*STEP}
+ for(let i=I0+1;i<N;i++){const a=pS+D0+(i-1)*STEP,q=integ(a,a+STEP);ST[i]=ST[i-1]+q[0];const m=(ST[i]+ST[i-1])/2;SX[i]=SX[i-1]+Math.sin(m)*STEP;SZ[i]=SZ[i-1]-Math.cos(m)*STEP;SY[i]=SY[i-1]+q[1]}
+ for(let i=I0-1;i>=0;i--){const a=pS+D0+i*STEP,q=integ(a,a+STEP);ST[i]=ST[i+1]-q[0];const m=(ST[i]+ST[i+1])/2;SX[i]=SX[i+1]-Math.sin(m)*STEP;SZ[i]=SZ[i+1]+Math.cos(m)*STEP;SY[i]=SY[i+1]-q[1]}
  for(let i=0;i<N;i++){const s=pS+D0+i*STEP;HW[i]=bl(s,g=>g.hw);BO[i]=bl(s,g=>g.bo);DR[i]=bl(s,g=>g.bridge?-6:-.02);TR[i]=segAt(s).seg.tram;BR[i]=bl(s,g=>g.bridge?1:0)}}
 function smp(d){const f=(d-D0)/STEP;if(f<0||f>N-1.001)return null;const i=f|0,t=f-i,j=i+1;return{x:SX[i]+(SX[j]-SX[i])*t,z:SZ[i]+(SZ[j]-SZ[i])*t,y:SY[i]+(SY[j]-SY[i])*t,th:ST[i]+(ST[j]-ST[i])*t}}
 function rib(mat,vc){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*6),3));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(N*4),2));
@@ -415,14 +417,14 @@ function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000,dt=Ma
  renderer.render(scene,cam)}
 function anim(k){const s=Math.sin(phase)*k;legL.rotation.x=s;legR.rotation.x=-s;armL.rotation.x=-s*.9;armR.rotation.x=s*.9}
 function update(dt){
- speed=Math.min(34,14+SEGS[curSeg].st*.004+dist()*.007)*(1-E(curSeg)*.12);const mv=speed*dt;heading+=kAt(pS)*mv;pS+=mv;
+ speed=Math.min(34,14+SEGS[curSeg].st*.004+dist()*.007)*(1-E(curSeg)*.12);const mv=speed*dt;heading+=integ(pS,pS+mv)[0];pS+=mv;
  px+=(LANES[lane]-px)*Math.min(1,dt*14);vy-=24*dt;py=Math.max(0,py+vy*dt);if(py===0)vy=Math.max(vy,0);
  slideT=Math.max(0,slideT-dt);const sliding=slideT>0&&py===0;
  player.position.set(px,py,0);phase+=dt*speed*.55;
  if(py>0){legL.rotation.x=-.9;legR.rotation.x=.4;armL.rotation.x=-2.4;armR.rotation.x=-2.4}else anim(sliding?.1:.85);
  body.rotation.x+=((sliding?1.25:0)-body.rotation.x)*Math.min(1,dt*18);body.position.y=sliding?.25:0;
  shadow.position.x=px;shadow.scale.setScalar(1/(1+py*.35));
- player.rotation.y=-(kAt(pS)*14);
+ player.rotation.y+=(-(kAt(pS)*14)-player.rotation.y)*Math.min(1,dt*4);
  fillWorld();sampleTrack();drawTrack();
  const ph=sliding?.75:1.8,pw=.32;
  for(let i=obs.length-1;i>=0;i--){const o=obs[i];o.s-=o.v*dt;const d=o.s-pS;if(d+o.zh<-14){scene.remove(o.g);obs.splice(i,1);continue}place(o);
