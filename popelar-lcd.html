@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Popelář LCD</title>
+<meta name="claude:search" content="Retro LCD kapesní hra ve stylu 90. let podle klasiky Vlk a vejce (Nu, pogodi!). Popelář s popelnicí chytá odpad, který obyvatelé vyhazují ze čtyř oken po stříškách. Ovládá se klávesami Insert, Delete, Page Up a Page Down nebo dotykovými tlačítky na zeleno-oranžovém těle konzole. Režimy Hra A a Hra B, rekordy, zvuky.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hravá nostalgie kapesní LCD hry z 90. let, poctivě vyrobená
+   IDEA: plastová konzole typu Game & Watch v barvách Pražských služeb
+   PICTURE: LCD displej s tištěným pozadím ulice a černými segmenty, duchy segmentů prosvítají
+   COLOUR and TYPE: zelená #009645 tělo, oranžová #F27D00 tlačítka, LCD olivová; Russo One + Arial
+   LAYOUT: konzole uprostřed, tlačítka po stranách displeje, pod 640px pod displejem */
+:root{color-scheme:light dark;--bg:light-dark(#e4e8e1,#111613);--ink:light-dark(#18201b,#e6ece7);--mute:light-dark(#4d5a51,#9fb0a4);--g:#009645;--gd:#007636;--o:#F27D00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Arial,Helvetica,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(4vw,12px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:max(340px,min(1000px,calc((100dvh - 40px)*1.45)));margin:0 auto}
+.dev{background:linear-gradient(160deg,#10a854,var(--g) 40%,var(--gd));border-radius:30px;padding:0 clamp(14px,2.4vw,26px) clamp(16px,2.4vw,26px);box-shadow:0 2px 0 #3fd17f inset,0 -6px 0 #005a29 inset,0 24px 50px -18px rgba(0,40,20,.55);display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"top top top" "l scr r" "m m m";gap:14px clamp(12px,2vw,24px);align-items:center}
+.top{grid-area:top;display:flex;align-items:center;gap:12px;background:var(--o);margin:0 calc(-1*clamp(14px,2.4vw,26px));padding:10px clamp(16px,2.6vw,28px);border-radius:30px 30px 0 0;box-shadow:0 -4px 0 #c46400 inset;color:#fff}
+.logo{width:42px;height:42px;flex:none;background:#fff;color:var(--g);border-radius:10px;display:grid;place-items:center;font:22px 'Russo One',Arial,sans-serif}
+.top h1{margin:0;font:clamp(24px,4vw,36px)/1 'Russo One',Arial,sans-serif;font-style:italic;letter-spacing:.5px;text-shadow:2px 2px 0 #a35400}
+.top small{display:block;font-size:13px;opacity:.95;margin-top:3px}
+.top .ver{margin-left:auto;font:13px 'Russo One',Arial,sans-serif;font-style:italic;background:rgba(0,0,0,.18);padding:4px 10px;border-radius:20px;white-space:nowrap}
+.scr{grid-area:scr;background:#1d2a22;border-radius:14px;padding:clamp(8px,1.4vw,14px);box-shadow:0 3px 0 #4fd88c,inset 0 4px 10px #000}
+.lcd{position:relative;aspect-ratio:8/5;border-radius:6px;overflow:hidden;background:#c9d1b6}
+.lcd canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pad{display:flex;flex-direction:column;gap:22px;align-items:center}
+.pad.l{grid-area:l}.pad.r{grid-area:r}
+.btn{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:bold 12px Arial,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.btn i{display:block;width:clamp(56px,7vw,72px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb35a,var(--o) 55%,#b85c00);box-shadow:0 6px 0 #7a3e00,0 9px 14px rgba(0,0,0,.35);transition:transform .05s,box-shadow .05s}
+.btn.on i,.btn:active i{transform:translateY(5px);box-shadow:0 1px 0 #7a3e00,0 3px 6px rgba(0,0,0,.35)}
+.btn:focus-visible i{outline:3px solid #fff;outline-offset:4px}
+.mid{grid-area:m;display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px}
+.pill{min-height:44px;padding:0 18px;border-radius:22px;border:0;background:#0b4d2a;color:#fff;font:bold 14px Arial,sans-serif;box-shadow:0 4px 0 #04301a;cursor:pointer}
+.pill:active{transform:translateY(3px);box-shadow:0 1px 0 #04301a}
+.pill:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pill.o{background:#fff;color:var(--gd)}
+@media(max-width:640px){.dev{grid-template-columns:1fr 1fr;grid-template-areas:"top top" "scr scr" "l r" "m m"}.pad{flex-direction:row;justify-content:center;gap:18px}.top .ver{display:none}}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 32px;margin-top:26px}
+.info h2{font:20px/1.2 'Russo One',Arial,sans-serif;margin:0 0 6px}
+.info p{margin:0;color:var(--mute)}
+kbd{display:inline-block;font:bold 13px Arial,sans-serif;padding:1px 7px;border-radius:5px;background:var(--o);color:#fff;white-space:nowrap}
+.hs{font:28px/1.1 'Russo One',Arial,sans-serif;color:var(--g)}
+</style>
+<main class="band"><div class="wrap">
+<section class="dev" aria-label="Herní konzole Popelář">
+  <div class="top"><div class="logo">PS</div><div><h1>POPELÁŘ</h1><small>Kapesní hra z 90. let</small></div><span class="ver">LCD · 1993</span></div>
+  <div class="pad l">
+    <button class="btn" data-p="0" aria-label="Vlevo nahoře (Insert)"><i></i>INSERT</button>
+    <button class="btn" data-p="1" aria-label="Vlevo dole (Delete)"><i></i>DELETE</button>
+  </div>
+  <div class="scr"><div class="lcd"><canvas id="cv" aria-label="Herní displej"></canvas></div></div>
+  <div class="pad r">
+    <button class="btn" data-p="2" aria-label="Vpravo nahoře (Page Up)"><i></i>PG UP</button>
+    <button class="btn" data-p="3" aria-label="Vpravo dole (Page Down)"><i></i>PG DN</button>
+  </div>
+  <div class="mid">
+    <button class="pill o" id="bA">HRA A</button>
+    <button class="pill o" id="bB">HRA B</button>
+    <button class="pill" id="bP">Pauza</button>
+    <button class="pill" id="bS">Zvuk: zap</button>
+  </div>
+</section>
+<div class="info">
+  <div><h2>Ovládání</h2><p><kbd>Insert</kbd> vlevo nahoře, <kbd>Delete</kbd> vlevo dole, <kbd>PgUp</kbd> vpravo nahoře, <kbd>PgDn</kbd> vpravo dole. Start <kbd>1</kbd> / <kbd>2</kbd> nebo <kbd>Enter</kbd>, pauza <kbd>Mezerník</kbd>. Náhradní klávesy <kbd>Q</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd>.</p></div>
+  <div><h2>Pravidla</h2><p>Z oken padá odpad po stříškách. Nastav popelnici pod tu, odkud zrovna padá. Tři rozbité pytle a hra končí, na 200 a 500 bodech se chyby smažou. Hra B je rychlejší.</p></div>
+  <div><h2>Rekordy</h2><p>Hra A <span class="hs" id="hA">0</span> &nbsp; Hra B <span class="hs" id="hB">0</span></p></div>
+</div>
+</div></main>
+<script>
+{
+const W=480,H=300,INK='#1a2119';
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let k=1;
+const fit=()=>{const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);k=cv.width/W};
+const ro=new ResizeObserver(fit);ro.observe(cv);fit();
+
+/* ---- úložiště ---- */
+const hi={A:0,B:0};
+try{const s=JSON.parse(localStorage.getItem('popelar-lcd-hi')||'{}');hi.A=+s.A||0;hi.B=+s.B||0}catch(e){}
+const saveHi=()=>{try{localStorage.setItem('popelar-lcd-hi',JSON.stringify(hi))}catch(e){}document.getElementById('hA').textContent=hi.A;document.getElementById('hB').textContent=hi.B};
+saveHi();
+
+/* ---- zvuk ---- */
+let ac=null,snd=true;
+const beep=(f,d,t='square',v=.06,dl=0)=>{if(!snd||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+dl;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+d+.02)};
+const wake=()=>{try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}};
+
+/* ---- stav ---- */
+const G={mode:'demo',game:'A',score:0,miss:0,pos:0,items:[],next:0,since:9,anim:0,animSide:0,blink:0,bonus:{}};
+const L=(on)=>{ctx.globalAlpha=on?1:.075};
+const lerp=(a,b,t)=>a+(b-a)*t;
+/* rampy: [x0,y0,x1,y1] pro levou stranu, pravá zrcadlí */
+const RAMP=[[78,92,188,131],[78,186,188,219]];
+const itemXY=(c,i)=>{const r=RAMP[c%2],t=.08+i*.21;let x=lerp(r[0],r[2],t),y=lerp(r[1],r[3],t)-10;if(c>1)x=W-x;return[x,y]};
+
+/* ---- tištěné pozadí ---- */
+function bg(){
+  ctx.globalAlpha=1;
+  const gr=ctx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#d3dbc1');gr.addColorStop(1,'#bfc8ab');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  // vzdálené domy
+  ctx.fillStyle='#b9c4a6';[[150,120,40,170],[196,90,30,200],[256,104,36,190],[300,130,30,160]].forEach(b=>ctx.fillRect(...b));
+  ctx.fillStyle='#c5cfb3';for(let x=154;x<330;x+=12)for(let y=130;y<250;y+=18)if((x*7+y)%5)ctx.fillRect(x,y,5,7);
+  // ulice
+  ctx.fillStyle='#a9b197';ctx.fillRect(0,288,W,12);ctx.fillStyle='#b6bea3';ctx.fillRect(0,284,W,4);
+  for(const s of[0,1]){ctx.save();if(s){ctx.translate(W,0);ctx.scale(-1,1)}
+    ctx.fillStyle='#e9c79a';ctx.fillRect(0,0,86,286);ctx.fillStyle='#dcb683';ctx.fillRect(80,0,6,286);
+    for(const [wy] of[[38],[132]]){ctx.fillStyle='#7f8a72';ctx.fillRect(14,wy,56,56);ctx.fillStyle='#9fae96';ctx.fillRect(18,wy+4,48,48);ctx.fillStyle='#f5ecdc';ctx.fillRect(10,wy+54,66,5)}
+    ctx.fillStyle='#7f8a72';ctx.fillRect(14,232,56,54);ctx.fillStyle='#8d9b81';ctx.fillRect(18,236,48,50);
+    for(const r of RAMP){ctx.strokeStyle='#F27D00';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(r[0]-4,r[1]+2);ctx.lineTo(r[2],r[3]+2);ctx.stroke();ctx.strokeStyle='#c46400';ctx.lineWidth=2;for(let t=.1;t<1;t+=.18){ctx.beginPath();ctx.moveTo(lerp(r[0],r[2],t),lerp(r[1],r[3],t)+4);ctx.lineTo(lerp(r[0],r[2],t)-6,lerp(r[1],r[3],t)+16);ctx.stroke()}}
+    ctx.restore()}
+  // cedule PS
+  ctx.fillStyle='#009645';ctx.fillRect(404,232,46,22);ctx.fillStyle='#F27D00';ctx.fillRect(404,250,46,4);ctx.fillStyle='#fff';ctx.font='bold 13px Arial';ctx.textAlign='center';ctx.fillText('PS',427,248);
+}
+
+/* ---- LCD segmenty ---- */
+function item(c,x,y,rot,on){L(on);ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.fillStyle=INK;ctx.beginPath();
+  if(c===0){ctx.roundRect(-5,-5,10,14,2);ctx.rect(-2.5,-11,5,6)}            // láhev
+  else if(c===1){ctx.ellipse(0,2,9,8,0,0,7);ctx.moveTo(-4,-9);ctx.lineTo(4,-9);ctx.lineTo(0,-4)} // pytel
+  else if(c===2){ctx.rect(-6,-8,12,4);ctx.rect(-6,-2,12,6);ctx.rect(-6,6,12,3)} // plechovka
+  else{ctx.ellipse(0,-6,6,3.5,0,0,7);ctx.ellipse(0,6,6,3.5,0,0,7);ctx.rect(-2.5,-4,5,8);ctx.rect(-.8,-13,1.6,5)} // ohryzek
+  ctx.fill();ctx.restore()}
+function tenant(c,on){L(on);ctx.save();if(c>1){ctx.translate(W,0);ctx.scale(-1,1)}const y=c%2?132:38;ctx.fillStyle=INK;
+  ctx.beginPath();ctx.arc(38,y+20,8,0,7);ctx.fill();ctx.fillRect(28,y+30,20,22);ctx.save();ctx.translate(48,y+34);ctx.rotate(-.5);ctx.fillRect(0,-3,22,6);ctx.restore();ctx.restore()}
+function player(){
+  for(const s of[0,1]){L(s===(G.pos>1?1:0));ctx.save();if(s){ctx.translate(W,0);ctx.scale(-1,1)}ctx.fillStyle=INK;const X=240;
+    ctx.fillRect(X-14,252,10,32);ctx.fillRect(X+4,252,10,32);ctx.fillRect(X-21,282,17,6);ctx.fillRect(X+2,282,16,6);
+    ctx.beginPath();ctx.roundRect(X-20,196,40,24,[7,7,0,0]);ctx.fill();ctx.fillRect(X-20,225,40,28); // vesta s reflexním pruhem
+    ctx.beginPath();ctx.arc(X,181,13,0,7);ctx.fill();ctx.fillRect(X-14,164,28,9);ctx.fillRect(X-27,169,14,4);
+    ctx.restore()}
+  for(let p=0;p<4;p++){L(G.pos===p);ctx.save();if(p>1){ctx.translate(W,0);ctx.scale(-1,1)}const up=p%2===0,hy=up?152:236,X=240;
+    ctx.strokeStyle=INK;ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(X-14,203);ctx.lineTo(X-38,hy);ctx.stroke();
+    const by=up?134:222;ctx.fillStyle=INK;ctx.beginPath();ctx.moveTo(X-80,by);ctx.lineTo(X-40,by);ctx.lineTo(X-44,by+32);ctx.lineTo(X-76,by+32);ctx.closePath();ctx.fill();
+    ctx.fillRect(X-84,by-5,48,3);ctx.beginPath();ctx.arc(X-70,by+35,3.5,0,7);ctx.arc(X-50,by+35,3.5,0,7);ctx.fill();
+    ctx.restore()}}
+function rat(x,on,flip){L(on);ctx.save();ctx.translate(x,276);if(flip)ctx.scale(-1,1);ctx.fillStyle=INK;ctx.beginPath();ctx.ellipse(0,0,10,6,0,0,7);ctx.ellipse(-10,-3,5,4,0,0,7);ctx.fill();ctx.beginPath();ctx.arc(-11,-8,2.5,0,7);ctx.fill();
+  ctx.strokeStyle=INK;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(9,1);ctx.quadraticCurveTo(20,-8,26,2);ctx.stroke();ctx.fillRect(-6,4,2,4);ctx.fillRect(4,4,2,4);ctx.restore()}
+function splat(s,on){L(on);ctx.save();if(s){ctx.translate(W,0);ctx.scale(-1,1)}ctx.fillStyle=INK;ctx.beginPath();ctx.ellipse(150,282,16,4,0,0,7);ctx.fill();
+  for(const [x,y] of[[138,272],[160,270],[168,277],[132,279]]){ctx.beginPath();ctx.arc(x,y,2.5,0,7);ctx.fill()}ctx.restore()}
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+function digit(x,y,d,on){const w=14,h=24,t=3.2,P={a:[x+t,y,w-2*t,t],b:[x+w-t,y+t,t,h/2-t],c:[x+w-t,y+h/2,t,h/2-t],d:[x+t,y+h-t,w-2*t,t],e:[x,y+h/2,t,h/2-t],f:[x,y+t,t,h/2-t],g:[x+t,y+h/2-t/2,w-2*t,t]};
+  ctx.fillStyle=INK;for(const s in P){L(on&&d!=null&&SEG[d].includes(s));ctx.fillRect(...P[s])}}
+function txt(s,x,y,on,size=12){L(on);ctx.fillStyle=INK;ctx.font=`italic bold ${size}px Arial`;ctx.textAlign='center';ctx.fillText(s,x,y)}
+
+function draw(now){
+  ctx.setTransform(k,0,0,k,0,0);bg();
+  const blink=Math.floor(now/450)%2===0;
+  // skóre / rekord
+  const shown=G.mode==='demo'?hi[G.game]:G.score,str=String(shown).padStart(4,' ');
+  for(let i=0;i<4;i++){const ch=str[i];digit(208+i*18,10,ch===' '?null:+ch,G.mode!=='over'||blink)}
+  txt('HRA A',150,22,G.game==='A'&&(G.mode!=='demo'||blink));txt('HRA B',150,36,G.game==='B'&&(G.mode!=='demo'||blink));
+  txt('REKORD',330,22,G.mode==='demo');txt('PAUZA',330,36,G.mode==='pause'&&blink);
+  for(let i=0;i<3;i++){ctx.save();ctx.translate(372+i*28,-167);ctx.scale(.7,.7);rat(0,G.miss>i&&G.mode!=='demo');ctx.restore()}
+  // obyvatelé v oknech
+  for(let c=0;c<4;c++)tenant(c,G.items.some(it=>it.c===c&&it.i===0));
+  // odpad – všechny segmenty
+  for(let c=0;c<4;c++)for(let i=0;i<5;i++){const[x,y]=itemXY(c,i);item(c,x,y,(c>1?-1:1)*i*1.2,G.items.some(it=>it.c===c&&it.i===i))}
+  player();
+  // chyba – krysa uteče
+  for(const s of[0,1]){splat(s,G.mode==='miss'&&G.animSide===s);for(let f=0;f<4;f++){const x=s?W-(160-f*26):160-f*26;rat(x,G.mode==='miss'&&G.animSide===s&&G.anim===f,s)}}
+  if(G.mode==='over')txt('KONEC HRY',240,62,blink,15);
+  if(G.bonusT>now)txt('BONUS – chyby smazány',240,62,blink,13);
+}
+
+/* ---- logika ---- */
+const speed=()=>{const b=G.game==='A'?560:430;return Math.max(G.game==='A'?190:150,b-G.score*1.6)};
+function start(g){wake();G.game=g;G.mode='play';G.score=0;G.miss=0;G.items=[];G.since=9;G.next=performance.now()+600;beep(880,.08);beep(1320,.12,'square',.06,.1)}
+function spawn(){const max=Math.min(4,1+Math.floor(G.score/(G.game==='A'?18:10))+(G.game==='B'?1:0)),gap=G.score<10&&G.game==='A'?3:2;
+  if(G.items.length>=max||G.since<gap)return;const free=[0,1,2,3].filter(c=>!G.items.some(it=>it.c===c&&it.i<2));if(!free.length)return;
+  if(G.items.length&&Math.random()<.25)return;G.items.push({c:free[Math.random()*free.length|0],i:0});G.since=0}
+function tick(now){
+  const demo=G.mode==='demo';
+  if(demo){const lead=G.items.reduce((a,b)=>!a||b.i>a.i?b:a,null);if(lead)G.pos=lead.c}
+  let missed=null;
+  for(const it of G.items){if(it.i===4){if(G.pos===it.c){it.done=1;if(!demo){G.score++;beep(1500,.05);if(G.score===200||G.score===500){G.miss=0;G.bonusT=now+2500;[0,.12,.24,.36].forEach((d,j)=>beep(700+j*250,.1,'square',.06,d))}}}else{missed=it}}}
+  G.items=G.items.filter(it=>!it.done);
+  if(missed){G.items=[];G.miss++;G.mode='miss';G.animSide=missed.c>1?1:0;G.anim=0;beep(160,.35,'sawtooth',.08);G.next=now+500;return}
+  for(const it of G.items)it.i++;
+  if(G.items.length&&!demo)beep(2200,.015,'square',.025);
+  G.since++;spawn();G.next=now+(demo?380:speed())}
+function loop(now){
+  if(G.mode==='play'||G.mode==='demo'){if(now>=G.next)tick(now)}
+  else if(G.mode==='miss'&&now>=G.next){G.anim++;beep(600,.04);if(G.anim>3){if(G.miss>=3){G.mode='over';if(G.score>hi[G.game]){hi[G.game]=G.score;saveHi()}[523,392,330,262].forEach((f,j)=>beep(f,.18,'square',.07,j*.2))}else{G.mode='play';G.since=9}}G.next=now+260}
+  draw(now);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ---- ovládání ---- */
+const btns=[...document.querySelectorAll('.btn')];
+function move(p){wake();if(G.mode==='over'||G.mode==='demo')return;if(G.mode==='pause')return;G.pos=p;btns[p].classList.add('on');setTimeout(()=>btns[p].classList.remove('on'),110)}
+const pause=()=>{wake();if(G.mode==='play'){G.mode='pause';G.pauseAt=performance.now()}else if(G.mode==='pause'){G.mode='play';G.next=performance.now()+400}};
+const KEYS={Insert:0,Delete:1,PageUp:2,PageDown:3,KeyQ:0,KeyA:1,KeyP:2,KeyL:3};
+addEventListener('keydown',e=>{
+  let p=KEYS[e.code];if(p==null)p=KEYS[e.key];
+  if(p!=null){e.preventDefault();move(p);return}
+  if(e.code==='Digit1'||e.code==='Numpad1'){start('A');return}
+  if(e.code==='Digit2'||e.code==='Numpad2'){start('B');return}
+  if(e.key==='Enter'&&(G.mode==='demo'||G.mode==='over')){e.preventDefault();start(G.game);return}
+  if(e.code==='Space'){e.preventDefault();pause()}
+});
+btns.forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();move(+b.dataset.p)}));
+btns.forEach(b=>b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();move(+b.dataset.p)}}));
+document.getElementById('bA').onclick=()=>start('A');
+document.getElementById('bB').onclick=()=>start('B');
+document.getElementById('bP').onclick=pause;
+const bS=document.getElementById('bS');bS.onclick=()=>{wake();snd=!snd;bS.textContent='Zvuk: '+(snd?'zap':'vyp')};
+}
+</script>
+<script src="/nav.js" defer></script>
+</body>
+</html>
