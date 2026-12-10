@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Popelář LCD</title>
+<!-- samostatná aplikace (PWA) -->
+<link rel="manifest" href="/manifest-popelar-lcd.json">
+<link rel="apple-touch-icon" href="/icons/popelar-lcd-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Popelář LCD">
+<meta name="theme-color" content="#009645">
 <meta name="claude:search" content="Retro LCD kapesní hra ve stylu 90. let podle klasiky Vlk a vejce (Nu, pogodi!). Popelář s popelnicí chytá odpad, který obyvatelé vyhazují ze čtyř oken po stříškách. Ovládá se klávesami Insert, Delete, Page Up a Page Down nebo dotykovými tlačítky na zeleno-oranžovém těle konzole. Režimy Hra A a Hra B, rekordy, zvuky.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
@@ -219,5 +226,6 @@ const bS=document.getElementById('bS');bS.onclick=()=>{wake();snd=!snd;bS.textCo
 }
 </script>
 <script src="/nav.js" defer></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));</script>
 </body>
 </html>

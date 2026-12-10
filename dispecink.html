@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dispečink svozu Praha</title>
+<!-- samostatná aplikace (PWA) -->
+<link rel="manifest" href="/manifest-dispecink.json">
+<link rel="apple-touch-icon" href="/icons/dispecink-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dispečink">
+<meta name="theme-color" content="#0e1828">
 <meta name="claude:search" content="Náročná simulace dispečinku svozu odpadu po celé Praze ve stylu řízení letového provozu. Hráč plánuje trasy vozového parku přes 22 městských obvodů, hlídá naplněnost směsného odpadu, plastu, papíru a skla, fronty na spalovně a třídírně, uzavírky mostů, kolony a poruchy vozů. Tmavá radarová konzole s páskami vozidel, prognózou přetečení a hodnocením směny.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
@@ -542,5 +549,6 @@ function loop(now){
 newShift(save.day);briefing();panels();requestAnimationFrame(loop);
 }
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));</script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Nástroje – service worker. Při větší změně zvyš VERZE.
-const VERZE = 'ps-v26';
+const VERZE = 'ps-v27';
 const ZAKLAD = ['/', '/index.html', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {

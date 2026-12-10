@@ -1,0 +1,31 @@
+{
+  "name": "Dispečink svozu Praha",
+  "short_name": "Dispečink",
+  "description": "Simulace řízení svozu odpadu po pražských obvodech",
+  "id": "/dispecink.html",
+  "start_url": "/dispecink.html",
+  "scope": "/dispecink.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1828",
+  "theme_color": "#0e1828",
+  "lang": "cs",
+  "icons": [
+    {
+      "src": "/icons/dispecink-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/dispecink-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/dispecink-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

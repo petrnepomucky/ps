@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Popelář: Pražská jízda</title>
+<!-- samostatná aplikace (PWA) -->
+<link rel="manifest" href="/manifest-popelar.json">
+<link rel="apple-touch-icon" href="/icons/popelar-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Popelář">
+<meta name="theme-color" content="#009645">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -185,7 +192,7 @@ kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:3px;bo
   <div><i style="background:#3f6f86"></i><p style="margin:0"><b>Trasa</b><span>Pořadí ulic, zatáčky, sklon a šířky odpovídají skutečnosti, délky jsou zkrácené zhruba na dvě třetiny. Nerudova je úzká a z kopce, Václavák široký a do kopce.</span></p></div>
 </section>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -441,5 +448,6 @@ reset(startIdx);show('cardStart');requestAnimationFrame(frame);
 }
 </script>
 <script src="/nav.js" defer></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));</script>
 </body>
 </html>

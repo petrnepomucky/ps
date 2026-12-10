@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Popelář: Vesnice roste</title>
+<!-- samostatná aplikace (PWA) -->
+<link rel="manifest" href="/manifest-popelar-vesnice.json">
+<link rel="apple-touch-icon" href="/icons/popelar-vesnice-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vesnice roste">
+<meta name="theme-color" content="#46aa50">
 <meta name="claude:search" content="Arkádová logická hra o svozu tříděného odpadu s nekonečnými úrovněmi. Hráč posílá žlutý, modrý nebo zelený popelářský vůz pro plast, papír nebo sklo podle toho, kterého odpadu se před domy nahromadilo nejvíc, a vůz projede celou obec. Hrací deska ve 2,5D s blikajícími světly, combem, jackpotem a bonusovými hvězdami připomíná flipper; obec roste z vesničky ve velkoměsto. Podobá se hrám typu Bus Jam.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Bungee&family=VT323&display=swap" rel="stylesheet">
@@ -481,5 +488,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 S=build(save.L);setHead();intro();requestAnimationFrame(loop);
 }
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));</script>
 </body>
 </html>

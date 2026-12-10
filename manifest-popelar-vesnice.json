@@ -1,0 +1,31 @@
+{
+  "name": "Popelář: Vesnice roste",
+  "short_name": "Vesnice roste",
+  "description": "Obec roste a ty vozíš odpad – nekonečno levelů",
+  "id": "/popelar-vesnice.html",
+  "start_url": "/popelar-vesnice.html",
+  "scope": "/popelar-vesnice.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#46aa50",
+  "theme_color": "#46aa50",
+  "lang": "cs",
+  "icons": [
+    {
+      "src": "/icons/popelar-vesnice-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/popelar-vesnice-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/popelar-vesnice-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

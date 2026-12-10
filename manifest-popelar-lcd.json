@@ -1,0 +1,31 @@
+{
+  "name": "Popelář LCD",
+  "short_name": "Popelář LCD",
+  "description": "Retro LCD hra – chytej odpad z oken",
+  "id": "/popelar-lcd.html",
+  "start_url": "/popelar-lcd.html",
+  "scope": "/popelar-lcd.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#009645",
+  "theme_color": "#009645",
+  "lang": "cs",
+  "icons": [
+    {
+      "src": "/icons/popelar-lcd-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/popelar-lcd-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/popelar-lcd-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
