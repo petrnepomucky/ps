@@ -55,7 +55,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Arial,Helveti
 .pill:active{transform:translateY(3px);box-shadow:0 1px 0 #04301a}
 .pill:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .pill.o{background:#fff;color:var(--gd)}
-@media(max-width:640px){.dev{grid-template-columns:1fr 1fr;grid-template-areas:"top top" "scr scr" "l r" "m m"}.pad{width:auto;display:flex;flex-direction:column;align-items:center;gap:16px}.pad .btn{position:static;translate:none}.top .ver{display:none}}
+@media(max-width:640px){.dev{grid-template-columns:1fr 1fr;grid-template-areas:"top top" "scr scr" "l r" "m m"}.pad{width:auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 4px}.pad .btn{position:static;translate:none}.pad.l .btn:first-child,.pad.r .btn:last-child{align-self:flex-end}.pad.l .btn:last-child,.pad.r .btn:first-child{align-self:flex-start}.pad.l .btn:first-child{margin-right:12%}.pad.r .btn:first-child{margin-left:12%}.top .ver{display:none}}
 .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 32px;margin-top:26px}
 .info h2{font:20px/1.2 'Russo One',Arial,sans-serif;margin:0 0 6px}
 .info p{margin:0;color:var(--mute)}
